@@ -16,25 +16,26 @@ export interface SetupScreenProps {
   ) => void;
 }
 
-const DEFAULT_NAMES = ['You', 'Mum', 'Dad', 'Gran', 'Sam', 'Pip'];
+const DEFAULT_NAMES = ['Lucy', 'Jasper', 'Jay', 'Mum', 'Dad', 'Gran'];
 const DEFAULT_ARCHETYPES: ArchetypeId[] = [
+  'diplomat',
   'shark',
   'traditionalist',
   'hoarder',
-  'diplomat',
   'chaotic',
   'diplomat',
 ];
 
-function createDefaultDraft(count = 4): InitialPlayerConfig[] {
+function createDefaultDraft(count = 3): InitialPlayerConfig[] {
   return Array.from({ length: count }, (_, i) => {
     const token = CHRISTMAS_TOKENS[i % CHRISTMAS_TOKENS.length];
+    const name = DEFAULT_NAMES[i] ?? `Player ${i + 1}`;
     return {
       id: `p${i + 1}`,
-      name: DEFAULT_NAMES[i] ?? `Player ${i + 1}`,
+      name,
       token: token.emoji,
       colour: token.colour,
-      isUser: i === 0,
+      isUser: name === 'Jasper' || (count === 1 && i === 0),
       archetype: DEFAULT_ARCHETYPES[i % DEFAULT_ARCHETYPES.length],
     };
   });
@@ -73,7 +74,7 @@ export function SetupScreen({
   onResumeGame,
   onStartGame,
 }: SetupScreenProps) {
-  const [players, setPlayers] = useState<InitialPlayerConfig[]>(() => createDefaultDraft(4));
+  const [players, setPlayers] = useState<InitialPlayerConfig[]>(() => createDefaultDraft(3));
   const [firstPlayerId, setFirstPlayerId] = useState<string>('p1');
   const [frictionMode, setFrictionMode] = useState<FrictionMode>('quick');
   const [playStyle, setPlayStyle] = useState<PlayStyle>('winmax');

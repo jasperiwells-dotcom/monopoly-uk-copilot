@@ -30,18 +30,25 @@ export function TradeLab({
 }: TradeLabProps) {
   const [tab, setTab] = useState<'suggested' | 'builder'>('suggested');
 
-  const opponents = useMemo(
-    () => state.players.filter((p) => !p.bankrupt && p.id !== viewerId),
-    [state.players, viewerId],
+  const activeAll = useMemo(
+    () => state.players.filter((p) => !p.bankrupt),
+    [state.players],
   );
-  const viewer = state.players.find((p) => p.id === viewerId) ?? state.players[0];
+  const viewer = state.players.find((p) => p.id === viewerId) ?? activeAll[0] ?? state.players[0];
 
-  const [partnerId, setPartnerId] = useState<string>(opponents[0]?.id ?? '');
-  const activePartner = opponents.find((o) => o.id === partnerId) ?? opponents[0];
+  const [fromId, setFromId] = useState<string>(viewerId);
+  const fromPlayer = activeAll.find((p) => p.id === fromId) ?? viewer;
+  const partners = useMemo(
+    () => activeAll.filter((p) => p.id !== fromPlayer?.id),
+    [activeAll, fromPlayer?.id],
+  );
+
+  const [partnerId, setPartnerId] = useState<string>(partners[0]?.id ?? '');
+  const activePartner = partners.find((o) => o.id === partnerId) ?? partners[0];
 
   const [offeringIds, setOfferingIds] = useState<number[]>([]);
   const [requestingIds, setRequestingIds] = useState<number[]>([]);
-  // Signed cash: positive = You pay them, negative = They pay you
+  // Signed cash: positive = Side A pays Side B, negative = Side B pays Side A
   const [signedCash, setSignedCash] = useState<number>(0);
   const [offerGoojf, setOfferGoojf] = useState<number>(0);
   const [requestGoojf, setRequestGoojf] = useState<number>(0);
@@ -62,21 +69,21 @@ export function TradeLab({
           .sort((a, b) => a - b)
       : [];
 
-  const viewerProps = ownedBy(viewer?.id);
+  const fromProps = ownedBy(fromPlayer?.id);
   const partnerProps = ownedBy(activePartner?.id);
 
   const cleanProposal: TradeProposal = useMemo(() => {
     const offerCash = signedCash > 0 ? signedCash : 0;
     const reqCash = signedCash < 0 ? Math.abs(signedCash) : 0;
     return {
-      id: `builder_${viewerId}_${activePartner?.id ?? 'none'}`,
-      fromPlayerId: viewerId,
+      id: `builder_${fromPlayer?.id ?? 'none'}_${activePartner?.id ?? 'none'}`,
+      fromPlayerId: fromPlayer?.id ?? viewerId,
       toPlayerId: activePartner?.id ?? '',
       offering: { cash: offerCash, propertyIds: offeringIds, goojfCards: offerGoojf },
       requesting: { cash: reqCash, propertyIds: requestingIds, goojfCards: requestGoojf },
       mortgagedChoices,
     };
-  }, [viewerId, activePartner?.id, signedCash, offeringIds, requestingIds, offerGoojf, requestGoojf, mortgagedChoices]);
+  }, [fromPlayer?.id, viewerId, activePartner?.id, signedCash, offeringIds, requestingIds, offerGoojf, requestGoojf, mortgagedChoices]);
 
   const frontier = useMemo(
     () => computeWinWinFrontier(state, cleanProposal, markov),
@@ -105,6 +112,7 @@ export function TradeLab({
   };
 
   const loadIntoBuilder = (proposal: TradeProposal) => {
+    setFromId(proposal.fromPlayerId);
     setPartnerId(proposal.toPlayerId);
     setOfferingIds(proposal.offering.propertyIds);
     setRequestingIds(proposal.requesting.propertyIds);
@@ -115,7 +123,7 @@ export function TradeLab({
     setTab('builder');
   };
 
-  if (!viewer || opponents.length === 0) {
+  if (!fromPlayer || partners.length === 0) {
     return (
       <div
         className="mm-card"
@@ -338,55 +346,106 @@ export function TradeLab({
             gap: 12,
           }}
         >
-          {/* Opponent picker */}
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', opacity: 0.65, marginBottom: 6 }}>
-              Negotiate With
+          {/* Side A & Side B pickers (supports any two players trading, incl. Lucy ↔ Jay) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div>
+              <div style={{ fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', opacity: 0.65, marginBottom: 5 }}>
+                From (Side A)
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {activeAll.map((pl) => {
+                  const selected = pl.id === fromPlayer?.id;
+                  return (
+                    <button
+                      key={pl.id}
+                      type="button"
+                      onClick={() => {
+                        if (pl.id === fromPlayer?.id) return;
+                        setFromId(pl.id);
+                        setOfferingIds([]);
+                        setOfferGoojf(0);
+                        setSignedCash(0);
+                        setMortgagedChoices({});
+                        if (partnerId === pl.id) {
+                          const nextB = activeAll.find((x) => x.id !== pl.id);
+                          setPartnerId(nextB?.id ?? '');
+                          setRequestingIds([]);
+                          setRequestGoojf(0);
+                        }
+                      }}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 10px',
+                        borderRadius: 10,
+                        border: selected ? `2px solid ${pl.colour}` : '1px solid rgba(18,49,36,0.2)',
+                        background: selected ? pl.colour : '#fffdf9',
+                        color: selected ? '#f7f2e7' : '#14261c',
+                        fontWeight: 800,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <span>{pl.token}</span>
+                      <span>{pl.name}</span>
+                      <span style={{ opacity: 0.78, fontVariantNumeric: 'tabular-nums' }}>£{pl.cash}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {opponents.map((opp) => {
-                const selected = opp.id === activePartner?.id;
-                return (
-                  <button
-                    key={opp.id}
-                    type="button"
-                    onClick={() => {
-                      if (opp.id === activePartner?.id) return;
-                      setPartnerId(opp.id);
-                      setRequestingIds([]);
-                      setRequestGoojf(0);
-                      setSignedCash(0);
-                      setMortgagedChoices({});
-                    }}
-                    style={{
-                      minHeight: 40,
-                      padding: '0 11px',
-                      borderRadius: 10,
-                      border: selected ? `2px solid ${opp.colour}` : '1px solid rgba(18,49,36,0.2)',
-                      background: selected ? opp.colour : '#fffdf9',
-                      color: selected ? '#f7f2e7' : '#14261c',
-                      fontWeight: 800,
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <span>{opp.token}</span>
-                    <span>{opp.name}</span>
-                    <span style={{ opacity: 0.78, fontVariantNumeric: 'tabular-nums' }}>£{opp.cash}</span>
-                  </button>
-                );
-              })}
+
+            <div>
+              <div style={{ fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', opacity: 0.65, marginBottom: 5 }}>
+                With (Side B)
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {partners.map((opp) => {
+                  const selected = opp.id === activePartner?.id;
+                  return (
+                    <button
+                      key={opp.id}
+                      type="button"
+                      onClick={() => {
+                        if (opp.id === activePartner?.id) return;
+                        setPartnerId(opp.id);
+                        setRequestingIds([]);
+                        setRequestGoojf(0);
+                        setSignedCash(0);
+                        setMortgagedChoices({});
+                      }}
+                      style={{
+                        minHeight: 38,
+                        padding: '0 10px',
+                        borderRadius: 10,
+                        border: selected ? `2px solid ${opp.colour}` : '1px solid rgba(18,49,36,0.2)',
+                        background: selected ? opp.colour : '#fffdf9',
+                        color: selected ? '#f7f2e7' : '#14261c',
+                        fontWeight: 800,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <span>{opp.token}</span>
+                      <span>{opp.name}</span>
+                      <span style={{ opacity: 0.78, fontVariantNumeric: 'tabular-nums' }}>£{opp.cash}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
           {/* Two-sided Property Pills */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[
-              { label: 'You Give', ids: viewerProps, selected: offeringIds, side: 'offer' as const, goojfMax: viewer.goojfCards, goojfVal: offerGoojf, setGoojf: setOfferGoojf },
-              { label: `${activePartner?.name ?? 'They'} Give`, ids: partnerProps, selected: requestingIds, side: 'request' as const, goojfMax: activePartner?.goojfCards ?? 0, goojfVal: requestGoojf, setGoojf: setRequestGoojf },
+              { label: `${fromPlayer.id === viewerId ? 'You' : fromPlayer.name} Give${fromPlayer.id === viewerId ? '' : 's'}`, ids: fromProps, selected: offeringIds, side: 'offer' as const, goojfMax: fromPlayer.goojfCards, goojfVal: offerGoojf, setGoojf: setOfferGoojf },
+              { label: `${activePartner?.name ?? 'They'} Gives`, ids: partnerProps, selected: requestingIds, side: 'request' as const, goojfMax: activePartner?.goojfCards ?? 0, goojfVal: requestGoojf, setGoojf: setRequestGoojf },
             ].map((col) => (
               <div
                 key={col.side}
@@ -568,9 +627,9 @@ export function TradeLab({
               </span>
               <strong style={{ fontSize: 14, color: signedCash > 0 ? '#9f2b2b' : signedCash < 0 ? '#165b3d' : '#14261c' }}>
                 {signedCash > 0
-                  ? `You pay £${signedCash}`
+                  ? `${fromPlayer.id === viewerId ? 'You pay' : `${fromPlayer.name} pays`} £${signedCash}`
                   : signedCash < 0
-                    ? `They pay £${Math.abs(signedCash)}`
+                    ? `${activePartner?.name ?? 'They'} pay${activePartner ? 's' : ''} £${Math.abs(signedCash)}`
                     : 'No cash'}
               </strong>
             </div>
@@ -699,14 +758,14 @@ export function TradeLab({
                 )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontVariantNumeric: 'tabular-nums' }}>
               <div>
-                <div style={{ fontSize: 10.5, opacity: 0.72 }}>Your ΔWin%</div>
+                <div style={{ fontSize: 10.5, opacity: 0.72 }}>{fromPlayer.id === viewerId ? 'Your' : `${fromPlayer.name}'s`} ΔWin%</div>
                 <div style={{ fontSize: 19, fontWeight: 800, color: evaluation.netWinProbDeltaFrom >= 0 ? '#7ae0aa' : '#f29b9b' }}>
                   {evaluation.netWinProbDeltaFrom >= 0 ? '+' : ''}
                   {(evaluation.netWinProbDeltaFrom * 100).toFixed(1)}%
                 </div>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 10.5, opacity: 0.72 }}>Their ΔWin%</div>
+                <div style={{ fontSize: 10.5, opacity: 0.72 }}>{activePartner ? `${activePartner.name}'s` : 'Their'} ΔWin%</div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: '#e2c27a' }}>
                   {evaluation.netWinProbDeltaTo >= 0 ? '+' : ''}
                   {(evaluation.netWinProbDeltaTo * 100).toFixed(1)}%
@@ -758,7 +817,7 @@ export function TradeLab({
               onClick={() => {
                 if (!activePartner) return;
                 onRejectTrade(
-                  viewerId,
+                  fromPlayer.id,
                   activePartner.id,
                   evaluation.toBreakdown.effectiveValue - evaluation.fromBreakdown.effectiveValue,
                   `Declined trade proposal (${acceptPct}% est. odds)`,
