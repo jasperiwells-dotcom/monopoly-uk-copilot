@@ -640,17 +640,60 @@ export function TradeLab({
           </div>
 
           {/* Live Readout & Acceptance Gauge */}
-          <div
-            style={{
-              padding: 12,
-              borderRadius: 13,
-              background: '#123124',
-              color: '#f7f2e7',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-            }}
-          >
+          {(() => {
+            const verdictMeta: Record<
+              typeof evaluation.verdict,
+              { label: string; bg: string; color: string }
+            > = {
+              smash_accept: { label: 'SMASH ACCEPT', bg: '#16a34a', color: '#ffffff' },
+              strong_yes: { label: 'STRONG YES', bg: '#15803d', color: '#f7f2e7' },
+              fair: { label: 'FAIR DEAL', bg: '#c8a252', color: '#12241b' },
+              slightly_worse: { label: 'SLIGHTLY WORSE', bg: '#b45309', color: '#fffdf9' },
+              decline: { label: 'DECLINE', bg: '#b91c1c', color: '#ffffff' },
+            };
+            const vm = hasAnyItem ? verdictMeta[evaluation.verdict] : null;
+            return (
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 13,
+                  background: '#123124',
+                  color: '#f7f2e7',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                {vm && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        padding: '3px 10px',
+                        borderRadius: 999,
+                        background: vm.bg,
+                        color: vm.color,
+                        fontSize: 11,
+                        fontWeight: 900,
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {vm.label}
+                    </span>
+                    <span style={{ fontSize: 11.5, opacity: 0.9, flex: '1 1 160px', textAlign: 'right' }}>
+                      {evaluation.summary}
+                    </span>
+                  </div>
+                )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontVariantNumeric: 'tabular-nums' }}>
               <div>
                 <div style={{ fontSize: 10.5, opacity: 0.72 }}>Your ΔWin%</div>
@@ -701,6 +744,8 @@ export function TradeLab({
               </div>
             )}
           </div>
+            );
+          })()}
 
           {/* Actions */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8 }}>
