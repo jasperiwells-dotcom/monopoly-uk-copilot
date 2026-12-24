@@ -1,0 +1,20 @@
+{
+  "name": "Mayfair Mind — UK Monopoly Copilot",
+  "short_name": "Mayfair Mind",
+  "description": "Official British (UK) Monopoly Christmas Copilot with Markov odds, auction & trade EV, housing shortage tracking, and zero house rules.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0D241A",
+  "theme_color": "#123124",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

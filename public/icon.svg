@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Mayfair Mind emblem">
+  <defs>
+    <radialGradient id="felt" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#1E4D39" />
+      <stop offset="62%" stop-color="#123124" />
+      <stop offset="100%" stop-color="#0B1F17" />
+    </radialGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F0D79A" />
+      <stop offset="48%" stop-color="#C8A252" />
+      <stop offset="100%" stop-color="#98742B" />
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7E1F1F" />
+      <stop offset="50%" stop-color="#A83232" />
+      <stop offset="100%" stop-color="#7E1F1F" />
+    </linearGradient>
+  </defs>
+
+  <!-- Base square with rounded corners -->
+  <rect width="512" height="512" rx="108" fill="url(#felt)" />
+  <!-- Double antique brass crest frame -->
+  <rect x="28" y="28" width="456" height="456" rx="84" fill="none" stroke="url(#brass)" stroke-width="6" opacity="0.88" />
+  <rect x="44" y="44" width="424" height="424" rx="70" fill="none" stroke="#E2C27A" stroke-width="2" opacity="0.4" />
+
+  <!-- Subtle corner compass diamonds -->
+  <polygon points="256,64 268,78 256,92 244,78" fill="#E2C27A" opacity="0.85" />
+  <polygon points="256,420 268,434 256,448 244,434" fill="#E2C27A" opacity="0.85" />
+
+  <!-- Small geometric crown / star accent above hat -->
+  <path d="M256 106 L263 125 L282 125 L267 137 L273 155 L256 144 L239 155 L245 137 L230 125 L249 125 Z" fill="url(#brass)" />
+
+  <!-- Iconic British Top Hat silhouette -->
+  <path d="M168 308 L184 184 Q188 164 256 164 Q324 164 328 184 L344 308 Z" fill="url(#brass)" />
+  <!-- Inner dark sheen for depth -->
+  <path d="M188 300 L201 190 Q204 176 256 176 Q308 176 311 190 L324 300 Z" fill="#10291F" opacity="0.22" />
+  <!-- Subtle holly crimson hatband -->
+  <path d="M172 280 L340 280 L343 305 L169 305 Z" fill="url(#ribbon)" />
+  <rect x="234" y="276" width="44" height="33" rx="6" fill="url(#brass)" />
+  <rect x="242" y="284" width="28" height="17" rx="3" fill="#123124" />
+
+  <!-- Curved brim -->
+  <ellipse cx="256" cy="316" rx="146" ry="30" fill="url(#brass)" />
+  <ellipse cx="256" cy="312" rx="136" ry="20" fill="#143326" opacity="0.35" />
+
+  <!-- Monogram 'M' line below brim -->
+  <path d="M184 396 L184 366 L202 388 L220 366 L220 396" fill="none" stroke="#F7F2E7" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+  <circle cx="256" cy="381" r="4" fill="#E2C27A" />
+  <path d="M292 396 L292 366 L310 388 L328 366 L328 396" fill="none" stroke="#F7F2E7" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+</svg>

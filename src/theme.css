@@ -1,0 +1,244 @@
+/* ─── Mayfair Mind — Design Tokens & Theme Palette ─────────────────────────
+ * British racing green felt, warm cream parchment, antique brass gold,
+ * subtle holly crimson & pine accents. Classy boardroom aesthetic.
+ * Pocket / Discreet mode activates via data-theme="pocket" on <html> or root.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Typography */
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Racing Green Felt Surfaces */
+  --felt-deep: #0D241A;
+  --felt: #123124;
+  --felt-mid: #1B4332;
+  --felt-light: #245640;
+  --felt-border: rgba(226, 194, 122, 0.22);
+
+  /* Parchment Card Surfaces */
+  --cream: #F7F2E7;
+  --cream-2: #EFE7D6;
+  --cream-3: #E5DBC6;
+  --cream-border: rgba(20, 40, 30, 0.13);
+  --cream-border-strong: rgba(20, 40, 30, 0.22);
+
+  /* Ink & Text */
+  --ink: #14281E;
+  --ink-muted: #45594F;
+  --ink-soft: #677A70;
+  --on-felt: #F7F2E7;
+  --on-felt-muted: rgba(247, 242, 231, 0.72);
+  --on-felt-soft: rgba(247, 242, 231, 0.54);
+
+  /* Antique Brass Gold */
+  --brass: #C8A252;
+  --brass-bright: #E2C27A;
+  --brass-deep: #967229;
+  --brass-tint: rgba(200, 162, 82, 0.16);
+  --brass-glow: rgba(226, 194, 122, 0.36);
+
+  /* Semantic Accents (Holly Crimson, Pine Emerald, Warm Amber, Thames Navy) */
+  --emerald: #1B6B46;
+  --emerald-bg: #DFEEE6;
+  --emerald-border: rgba(27, 107, 70, 0.28);
+  --emerald-text: #11472E;
+
+  --amber: #AE7417;
+  --amber-bg: #FAF0D8;
+  --amber-border: rgba(174, 116, 23, 0.32);
+  --amber-text: #744B07;
+
+  --crimson: #9F2B2B;
+  --crimson-bg: #F6E2E2;
+  --crimson-border: rgba(159, 43, 43, 0.3);
+  --crimson-text: #721919;
+
+  --navy: #1E446E;
+  --navy-bg: #E2EBF4;
+  --navy-border: rgba(30, 68, 110, 0.28);
+  --navy-text: #163354;
+
+  --neutral: #4F5D56;
+  --neutral-bg: #EAE4D8;
+  --neutral-border: rgba(79, 93, 86, 0.22);
+  --neutral-text: #34413B;
+
+  /* SVG UK Monopoly Board Surfaces */
+  --board-frame: #0B1F16;
+  --board-surface: #DCE6DB;
+  --board-center: #E5ECE2;
+  --board-cell: #F7F2E7;
+  --board-corner: #F2EBD9;
+  --board-line: #1E352A;
+  --board-text: #14281E;
+  --board-subtext: #475B51;
+  --board-hatch: rgba(159, 43, 43, 0.26);
+
+  /* Shadows & Radii */
+  --shadow-sm: 0 1px 2px rgba(8, 22, 16, 0.08), 0 1px 4px rgba(8, 22, 16, 0.05);
+  --shadow-md: 0 4px 14px rgba(8, 22, 16, 0.16), 0 1px 3px rgba(8, 22, 16, 0.08);
+  --shadow-lg: 0 14px 36px rgba(6, 18, 12, 0.34), 0 3px 10px rgba(6, 18, 12, 0.18);
+  --shadow-brass: 0 0 0 2px var(--brass), 0 6px 20px rgba(200, 162, 82, 0.24);
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  /* Layout Metrics */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --touch-min: 44px;
+
+  /* Safe-area insets */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* ─── Pocket / Discreet Mode (low-glare muted racing green) ──────────────── */
+[data-theme="pocket"] {
+  color-scheme: dark;
+
+  --felt-deep: #070F0B;
+  --felt: #0B1611;
+  --felt-mid: #12211A;
+  --felt-light: #192E24;
+  --felt-border: rgba(214, 195, 154, 0.15);
+
+  --cream: #12211A;
+  --cream-2: #172B22;
+  --cream-3: #1E362B;
+  --cream-border: rgba(214, 195, 154, 0.14);
+  --cream-border-strong: rgba(214, 195, 154, 0.26);
+
+  --ink: #E6D8B8;
+  --ink-muted: #B9AA88;
+  --ink-soft: #8B8069;
+  --on-felt: #D6C39A;
+  --on-felt-muted: rgba(214, 195, 154, 0.65);
+  --on-felt-soft: rgba(214, 195, 154, 0.46);
+
+  --brass: #BEA36C;
+  --brass-bright: #D6C39A;
+  --brass-deep: #8A7446;
+  --brass-tint: rgba(214, 195, 154, 0.12);
+  --brass-glow: rgba(214, 195, 154, 0.22);
+
+  --emerald: #4BA379;
+  --emerald-bg: rgba(75, 163, 121, 0.16);
+  --emerald-border: rgba(75, 163, 121, 0.32);
+  --emerald-text: #86D1AD;
+
+  --amber: #CFA24F;
+  --amber-bg: rgba(207, 162, 79, 0.16);
+  --amber-border: rgba(207, 162, 79, 0.34);
+  --amber-text: #E5C27D;
+
+  --crimson: #C95B5B;
+  --crimson-bg: rgba(201, 91, 91, 0.17);
+  --crimson-border: rgba(201, 91, 91, 0.34);
+  --crimson-text: #EA9898;
+
+  --navy: #6396C7;
+  --navy-bg: rgba(99, 150, 199, 0.16);
+  --navy-border: rgba(99, 150, 199, 0.32);
+  --navy-text: #9BC1E6;
+
+  --neutral: #99A39D;
+  --neutral-bg: rgba(214, 195, 154, 0.08);
+  --neutral-border: rgba(214, 195, 154, 0.18);
+  --neutral-text: #C9BE9F;
+
+  --board-frame: #070E0A;
+  --board-surface: #0F1D16;
+  --board-center: #12221B;
+  --board-cell: #15281F;
+  --board-corner: #192F24;
+  --board-line: rgba(214, 195, 154, 0.24);
+  --board-text: #E0D2B2;
+  --board-subtext: #9F9378;
+  --board-hatch: rgba(201, 91, 91, 0.32);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.62);
+  --shadow-brass: 0 0 0 1.5px var(--brass), 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+/* ─── Micro-animations ───────────────────────────────────────────────────── */
+@keyframes mm-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+@keyframes mm-ring-pulse {
+  0%, 100% {
+    stroke-opacity: 0.92;
+  }
+  50% {
+    stroke-opacity: 0.35;
+  }
+}
+
+@keyframes mm-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mm-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mm-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes mm-glow-brass {
+  0%, 100% {
+    box-shadow: 0 0 0 2px var(--brass), 0 0 18px rgba(226, 194, 122, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--brass-bright), 0 0 26px rgba(226, 194, 122, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
