@@ -611,9 +611,9 @@ function MayfairMindApp() {
         </button>
       </header>
 
-      {/* Main Responsive Shell (1 col portrait phone, 2 col landscape tablet >= 900px) */}
+      {/* Main Responsive Shell (1 col portrait phone, 2 col laptop/tablet >= 960px with full board above fold) */}
       <main className="mm-shell" style={{ flex: 1 }}>
-        <div className="mm-left-col">
+        <div className="mm-win-slot">
           <WinProbStrip
             players={state.players}
             winStats={simStats}
@@ -629,6 +629,9 @@ function MayfairMindApp() {
               }
             }}
           />
+        </div>
+
+        <div className="mm-board-slot">
           <BoardMap
             state={state}
             markov={markov}
@@ -641,7 +644,7 @@ function MayfairMindApp() {
           />
         </div>
 
-        <div className="mm-right-col">
+        <div className="mm-side-slot">
           <HeroAdvisor
             verdict={verdict}
             alerts={alerts}
@@ -715,6 +718,7 @@ function MayfairMindApp() {
           dispatchAction({ type: 'ROLL_DICE', playerId, die1, die2 })
         }
         onNextTurn={() => dispatchAction({ type: 'NEXT_TURN' })}
+        onSelectTurnPlayer={(playerId) => dispatchAction({ type: 'NEXT_TURN', nextPlayerId: playerId })}
         onBuyProperty={(playerId, spaceId) =>
           dispatchAction({ type: 'BUY_PROPERTY', playerId, spaceId })
         }

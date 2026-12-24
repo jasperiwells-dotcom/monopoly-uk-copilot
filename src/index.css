@@ -152,13 +152,38 @@ p {
 
 .mm-shell {
   width: 100%;
-  max-width: 1360px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 10px 10px 16px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "win"
+    "board"
+    "side";
   gap: 12px;
   align-items: start;
+}
+
+.mm-win-slot {
+  grid-area: win;
+  min-width: 0;
+  width: 100%;
+}
+
+.mm-board-slot {
+  grid-area: board;
+  min-width: 0;
+  width: 100%;
+}
+
+.mm-side-slot {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
 }
 
 .mm-left-col,
@@ -170,24 +195,31 @@ p {
   width: 100%;
 }
 
-/* Tablet / Desktop 2-column landscape layout */
+/* Laptop / Tablet Landscape: full 40-space square board above the fold on the left,
+   Win% + Advisor + Players/Trades/Stats cleanly beside it on the right */
 @media (min-width: 900px) {
   .mm-shell {
-    padding: 16px 20px 28px;
-    grid-template-columns: minmax(430px, 1.06fr) minmax(380px, 0.94fr);
-    gap: 18px;
+    padding: 12px 18px 24px;
+    grid-template-columns: min(calc(100dvh - 88px), 56vw) minmax(360px, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "board win"
+      "board side";
+    gap: 14px 18px;
   }
 
-  .mm-left-col {
+  .mm-board-slot {
     position: sticky;
-    top: 72px;
+    top: 62px;
+    max-width: min(100%, calc(100dvh - 88px));
+    justify-self: center;
   }
 }
 
-@media (min-width: 1180px) {
+@media (min-width: 1280px) {
   .mm-shell {
-    grid-template-columns: minmax(520px, 1.08fr) minmax(430px, 0.92fr);
-    gap: 22px;
+    grid-template-columns: min(calc(100dvh - 84px), 780px) minmax(420px, 1fr);
+    gap: 14px 22px;
   }
 }
 

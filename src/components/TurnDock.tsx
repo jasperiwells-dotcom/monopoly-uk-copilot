@@ -37,6 +37,7 @@ export interface TurnDockProps {
   onChangePlayStyle: (style: PlayStyle) => void;
   onRollDice: (playerId: string, die1: number, die2: number) => void;
   onNextTurn: () => void;
+  onSelectTurnPlayer?: (playerId: string) => void;
   onBuyProperty: (playerId: string, spaceId: number) => void;
   onDeclineToAuction: (playerId: string, spaceId: number) => void;
   onOpenAuction: (spaceId: number) => void;
@@ -82,6 +83,7 @@ export function TurnDock({
   onChangePlayStyle,
   onRollDice,
   onNextTurn,
+  onSelectTurnPlayer,
   onBuyProperty,
   onDeclineToAuction,
   onOpenAuction,
@@ -660,11 +662,71 @@ export function TurnDock({
         </div>
       </div>
 
+      {/* 1-Tap Turn Switcher (jump straight to whoever actually rolled) */}
+      {onSelectTurnPlayer && state.players.filter((p) => !p.bankrupt).length > 1 && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 5,
+            overflowX: 'auto',
+            paddingBottom: 2,
+          }}
+          aria-label="Switch active turn player"
+        >
+          {state.players
+            .filter((p) => !p.bankrupt)
+            .map((p) => {
+              const isAct = p.id === activePlayer.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    if (!isAct) onSelectTurnPlayer(p.id);
+                  }}
+                  aria-pressed={isAct}
+                  style={{
+                    minHeight: 30,
+                    padding: '0 9px',
+                    borderRadius: 999,
+                    border: isAct
+                      ? '1.5px solid var(--brass)'
+                      : '1px solid rgba(18,49,36,0.18)',
+                    background: isAct
+                      ? pocketMode
+                        ? '#c8a252'
+                        : '#123124'
+                      : pocketMode
+                        ? 'rgba(255,255,255,0.06)'
+                        : 'rgba(18,49,36,0.06)',
+                    color: isAct
+                      ? pocketMode
+                        ? '#0d1a14'
+                        : '#f7f2e7'
+                      : 'inherit',
+                    fontSize: 11.5,
+                    fontWeight: isAct ? 800 : 600,
+                    cursor: isAct ? 'default' : 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  <span style={{ fontSize: 12 }}>{p.token}</span>
+                  <span>{p.name}</span>
+                </button>
+              );
+            })}
+        </div>
+      )}
+
       {/* Context-aware Pending Prompt */}
       {renderPendingPrompt()}
 
       {/* Controls body adapted by frictionMode */}
-      {!isBoardOnly && activePlayer.inJail && jailAdvice && (
+      {!isBoardOnly && activePlayer.inJail && jailAdvice && (!prompt || prompt.type === 'jail_decision') && (
         <div
           style={{
             display: 'flex',

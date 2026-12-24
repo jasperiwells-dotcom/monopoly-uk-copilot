@@ -74,6 +74,7 @@ export function SetupScreen({
   onStartGame,
 }: SetupScreenProps) {
   const [players, setPlayers] = useState<InitialPlayerConfig[]>(() => createDefaultDraft(4));
+  const [firstPlayerId, setFirstPlayerId] = useState<string>('p1');
   const [frictionMode, setFrictionMode] = useState<FrictionMode>('quick');
   const [playStyle, setPlayStyle] = useState<PlayStyle>('winmax');
   const [openArchetypeFor, setOpenArchetypeFor] = useState<string | null>(null);
@@ -128,6 +129,9 @@ export function SetupScreen({
       if (!remaining.some((p) => p.isUser) && remaining[0]) {
         remaining[0] = { ...remaining[0], isUser: true };
       }
+      if (firstPlayerId === id && remaining[0]) {
+        setFirstPlayerId(remaining[0].id);
+      }
       return remaining;
     });
   };
@@ -138,7 +142,12 @@ export function SetupScreen({
       name: p.name.trim() || `Player ${i + 1}`,
       isUser: players.some((x) => x.isUser) ? p.isUser : i === 0,
     }));
-    onStartGame(cleaned, frictionMode, playStyle);
+    // Rotate clockwise seating order so the player who actually goes first is index 0
+    const startIdx = Math.max(0, cleaned.findIndex((p) => p.id === firstPlayerId));
+    const ordered = startIdx > 0
+      ? [...cleaned.slice(startIdx), ...cleaned.slice(0, startIdx)]
+      : cleaned;
+    onStartGame(ordered, frictionMode, playStyle);
   };
 
   const savedPlayerSummary = savedGame
@@ -332,7 +341,7 @@ export function SetupScreen({
                 Players at the Table ({players.length}/6)
               </h2>
               <p style={{ margin: '2px 0 0', fontSize: 12, opacity: 0.72 }}>
-                Tap token to swap · Star marks You · Archetype chips are optional
+                Tap token to swap · Crown marks You · 1st picks who rolls first
               </p>
             </div>
             <button
@@ -428,7 +437,7 @@ export function SetupScreen({
                       title={player.isUser ? 'This is You' : 'Set as You'}
                       style={{
                         minHeight: 44,
-                        padding: '0 10px',
+                        padding: '0 9px',
                         borderRadius: 10,
                         border: player.isUser
                           ? '1.5px solid #9e7622'
@@ -446,6 +455,32 @@ export function SetupScreen({
                     >
                       <Crown size={14} />
                       <span>You</span>
+                    </button>
+
+                    {/* Goes First button */}
+                    <button
+                      type="button"
+                      onClick={() => setFirstPlayerId(player.id)}
+                      aria-label={firstPlayerId === player.id ? `${player.name} goes first` : `Set ${player.name} to go first`}
+                      title="Who rolls first?"
+                      style={{
+                        minHeight: 44,
+                        padding: '0 9px',
+                        borderRadius: 10,
+                        border: firstPlayerId === player.id
+                          ? '1.5px solid #165b3d'
+                          : '1px solid rgba(18, 49, 36, 0.18)',
+                        background: firstPlayerId === player.id ? '#165b3d' : '#f1ebde',
+                        color: firstPlayerId === player.id ? '#f7f2e7' : '#4a5a50',
+                        fontWeight: 800,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      1st
                     </button>
 
                     {/* Remove button */}
