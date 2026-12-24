@@ -12,9 +12,10 @@ import type {
   MathBreakdownItem,
 } from '../types/game.ts';
 import { computeRecommendedCashReserve } from './ev.ts';
-import { computeMarkov } from './markov.ts';
+import { computeMarkov, getPlayerLandingDistribution } from './markov.ts';
 import {
   bankSupply,
+  calculateRent,
   groupHasMortgage,
   ownsFullGroup,
 } from './rules.ts';
@@ -164,6 +165,36 @@ export function computeBuildRecommendations(
   );
   const hasCompleteRivalThreat = rivalThreats.some((t) => t.isComplete);
 
+  const dangerProbs =
+    player.positionKnown && player.position !== null && !player.inJail
+      ? getPlayerLandingDistribution(state, playerId, m)
+      : null;
+
+  // Compute exact 1-roll kill-zone exposure (built-up / high-rent rival squares ahead of YOU)
+  let killZoneProb = 0;
+  let worstKillHit = 0;
+  if (dangerProbs) {
+    for (let sq = 0; sq < 40; sq += 1) {
+      const prob = dangerProbs[sq];
+      if (prob <= 0) continue;
+      const ownSq = state.ownership[sq];
+      if (!ownSq || ownSq.ownerId === playerId || ownSq.mortgaged) continue;
+      const rent = calculateRent(state, sq, 7);
+      if (rent >= 100) {
+        killZoneProb += prob;
+        if (rent > worstKillHit) worstKillHit = rent;
+      }
+    }
+  }
+
+  // Precompute 1-roll landing distributions for active opponents with known positions
+  const opponentNextRoll = opponents
+    .filter((o) => o.positionKnown && o.position !== null)
+    .map((o) => ({
+      player: o,
+      probs: getPlayerLandingDistribution(state, o.id, m),
+    }));
+
   const recommendations: Array<{ rec: BuildRecommendation; effectiveRoi: number }> = [];
 
   for (const group of COLOUR_GROUPS) {
@@ -197,7 +228,34 @@ export function computeBuildRecommendations(
       const roiRatio = cost > 0 ? expectedRentGainPerTurn / cost : 0;
       const cashAfter = player.cash - cost;
       const canAfford = cashAfter >= 0;
-      const safetyBufferOk = cashAfter >= reserve;
+
+      // Kill-zone guard: warn before converting liquid cash into 50%-liquid houses right ahead of big rival rents
+      const enteringKillZone =
+        killZoneProb >= 0.22 && worstKillHit > cashAfter && cashAfter >= 0;
+      const safetyBufferOk = cashAfter >= reserve && !enteringKillZone;
+
+      // Discounted 1-roll opponent ambush bonus (strictly a timing / tie-break edge,
+      // never large enough to distort clearly superior long-run monopolies!)
+      let ambushExpectedGain = 0;
+      let ambushProbTotal = 0;
+      let topAmbushName: string | null = null;
+      let topAmbushProb = 0;
+      let ambushIsKnockout = false;
+      const newRent = space.rents[toHouses];
+      for (const entry of opponentNextRoll) {
+        const pHit = entry.probs[id];
+        if (pHit <= 0.001) continue;
+        ambushProbTotal += pHit;
+        const isKo = entry.player.cash < newRent;
+        ambushExpectedGain += pHit * rentDelta * (isKo ? 1.35 : 1.0);
+        if (pHit > topAmbushProb) {
+          topAmbushProb = pHit;
+          topAmbushName = entry.player.name;
+          ambushIsKnockout = isKo;
+        }
+      }
+      // Amortize the 1-roll timing bonus over ~12 rounds so permanent ROI dominates long-run
+      const ambushBonusPerRound = ambushExpectedGain * 0.12;
 
       // Housing-shortage denial value (locking the last green houses)
       let denialBonusPerRound = 0;
@@ -222,8 +280,16 @@ export function computeBuildRecommendations(
         supply.housesLeft <= 6 &&
         dangerousRivalMonopolies.length > 0;
 
-      const effectiveRoi = roiRatio + (cost > 0 ? denialBonusPerRound / cost : 0);
+      const effectiveRoi =
+        roiRatio + (cost > 0 ? (denialBonusPerRound + ambushBonusPerRound) / cost : 0);
       const isThreeHouseSpike = toHouses === 3;
+      const ambushNote =
+        topAmbushName && topAmbushProb >= 0.08
+          ? ` ${topAmbushName} is 1 roll away (${(topAmbushProb * 100).toFixed(0)}%${ambushIsKnockout ? ' KO risk' : ''})!`
+          : '';
+      const killZoneNote = enteringKillZone
+        ? ` — hold cash: ${(killZoneProb * 100).toFixed(0)}% kill-zone risk next roll (up to £${worstKillHit})`
+        : '';
 
       let priority: BuildRecommendation['priority'];
       let reasoning: string;
@@ -235,26 +301,26 @@ export function computeBuildRecommendations(
       } else if (triggersHousingFreeze && hasCompleteRivalThreat && canAfford) {
         const threat = rivalThreats.find((t) => t.isComplete)!;
         priority = 'critical';
-        reasoning = `LOCK THE SHORTAGE! Taking a green house on ${space.name} leaves ${supply.housesLeft - 1} in the bank and starves ${threat.playerName}'s ${GROUP_LABELS[threat.group]} monopoly.`;
+        reasoning = `LOCK THE SHORTAGE! Taking a green house on ${space.name} leaves ${supply.housesLeft - 1} in the bank and starves ${threat.playerName}'s ${GROUP_LABELS[threat.group]} monopoly.${ambushNote}`;
       } else if (!canAfford) {
         priority = 'low';
         reasoning = `Save £${cost - player.cash} more to build on ${space.name} (${fromHouses}→${toHouses}, +£${rentDelta} rent, payback ${Number.isFinite(paybackTurns) ? paybackTurns.toFixed(1) : '∞'} rounds).`;
       } else if ((isThreeHouseSpike && roiRatio >= 0.085) || roiRatio >= 0.115) {
         priority = safetyBufferOk ? 'critical' : 'high';
         reasoning = isThreeHouseSpike
-          ? `Prime 3-house spike on ${space.name}: +£${rentDelta} rent for £${cost} (payback ~${paybackTurns.toFixed(1)} rounds)${safetyBufferOk ? '' : ' — tight cash buffer'}.`
-          : `Elite marginal ROI on ${space.name}: +£${expectedRentGainPerTurn.toFixed(1)}/round for £${cost} (payback ~${paybackTurns.toFixed(1)} rounds).`;
+          ? `Prime 3-house spike on ${space.name}: +£${rentDelta} rent for £${cost} (payback ~${paybackTurns.toFixed(1)} rounds)${killZoneNote || (safetyBufferOk ? '' : ' — tight cash buffer')}.${ambushNote}`
+          : `Elite marginal ROI on ${space.name}: +£${expectedRentGainPerTurn.toFixed(1)}/round for £${cost} (payback ~${paybackTurns.toFixed(1)} rounds)${killZoneNote}.${ambushNote}`;
       } else if (roiRatio >= 0.07 || triggersHousingFreeze) {
         priority = safetyBufferOk ? 'high' : 'medium';
         reasoning = triggersHousingFreeze
-          ? `High-priority scarcity build on ${space.name} (+£${rentDelta} rent, tightens bank to ${supply.housesLeft - 1} houses).`
-          : `Strong build on ${space.name} (${fromHouses}→${toHouses}): +£${rentDelta} rent, payback ~${paybackTurns.toFixed(1)} rounds.`;
+          ? `High-priority scarcity build on ${space.name} (+£${rentDelta} rent, tightens bank to ${supply.housesLeft - 1} houses)${killZoneNote}.${ambushNote}`
+          : `Strong build on ${space.name} (${fromHouses}→${toHouses}): +£${rentDelta} rent, payback ~${paybackTurns.toFixed(1)} rounds${killZoneNote}.${ambushNote}`;
       } else if (roiRatio >= 0.04) {
         priority = safetyBufferOk ? 'medium' : 'low';
-        reasoning = `Solid build on ${space.name} (${fromHouses}→${toHouses}): +£${rentDelta} rent, payback ~${paybackTurns.toFixed(1)} rounds.`;
+        reasoning = `Solid build on ${space.name} (${fromHouses}→${toHouses}): +£${rentDelta} rent, payback ~${paybackTurns.toFixed(1)} rounds${killZoneNote}.${ambushNote}`;
       } else {
         priority = 'low';
-        reasoning = `Low marginal return on ${space.name} (${fromHouses}→${toHouses}): +£${rentDelta} rent for £${cost} (payback ~${paybackTurns.toFixed(1)} rounds).`;
+        reasoning = `Low marginal return on ${space.name} (${fromHouses}→${toHouses}): +£${rentDelta} rent for £${cost} (payback ~${paybackTurns.toFixed(1)} rounds)${killZoneNote}.${ambushNote}`;
       }
 
       const mathBreakdown: MathBreakdownItem[] = [
@@ -301,6 +367,24 @@ export function computeBuildRecommendations(
           value: `+£${denialBonusPerRound.toFixed(1)}/rd eq.`,
           detail: `Blocks ${threat.playerName}'s ${GROUP_LABELS[threat.group]}`,
           tone: 'positive',
+        });
+      }
+
+      if (ambushProbTotal >= 0.08 && topAmbushName) {
+        mathBreakdown.push({
+          label: '1-Roll Ambush Timing',
+          value: `${(ambushProbTotal * 100).toFixed(0)}% hit (+£${(ambushProbTotal * rentDelta).toFixed(0)} EV)`,
+          detail: `${topAmbushName} closest (${(topAmbushProb * 100).toFixed(0)}%)${ambushIsKnockout ? ' · knockout shot!' : ''}`,
+          tone: 'positive',
+        });
+      }
+
+      if (enteringKillZone) {
+        mathBreakdown.push({
+          label: 'Next-Roll Kill Zone',
+          value: `${(killZoneProb * 100).toFixed(0)}% hit risk`,
+          detail: `Up to £${worstKillHit} ahead vs £${cashAfter} cash after build`,
+          tone: 'warning',
         });
       }
 
