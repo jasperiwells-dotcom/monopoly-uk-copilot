@@ -351,9 +351,12 @@ export function TradeLab({
                     key={opp.id}
                     type="button"
                     onClick={() => {
+                      if (opp.id === activePartner?.id) return;
                       setPartnerId(opp.id);
                       setRequestingIds([]);
                       setRequestGoojf(0);
+                      setSignedCash(0);
+                      setMortgagedChoices({});
                     }}
                     style={{
                       minHeight: 40,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Crown, Moon, Play, Plus, RotateCcw, ShieldCheck, Sun, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Crown, Moon, Play, Plus, RotateCcw, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { ARCHETYPE_LIST, CHRISTMAS_TOKENS } from '../data/archetypes.ts';
 import type { InitialPlayerConfig } from '../engine/rules.ts';
 import type { ArchetypeId, FrictionMode, GameState, PlayStyle } from '../types/game.ts';
@@ -133,6 +133,18 @@ export function SetupScreen({
         setFirstPlayerId(remaining[0].id);
       }
       return remaining;
+    });
+  };
+
+  const movePlayer = (id: string, delta: -1 | 1) => {
+    setPlayers((prev) => {
+      const idx = prev.findIndex((p) => p.id === id);
+      const target = idx + delta;
+      if (idx < 0 || target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [item] = next.splice(idx, 1);
+      next.splice(target, 0, item);
+      return next;
     });
   };
 
@@ -370,7 +382,7 @@ export function SetupScreen({
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {players.map((player) => {
+            {players.map((player, idx) => {
               const arch = ARCHETYPE_LIST.find((a) => a.id === player.archetype) ?? ARCHETYPE_LIST[0];
               const isArchOpen = openArchetypeFor === player.id;
               return (
@@ -385,7 +397,55 @@ export function SetupScreen({
                       : '1px solid rgba(18, 49, 36, 0.12)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    {/* Clockwise order arrows */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => movePlayer(player.id, -1)}
+                        aria-label={`Move ${player.name} earlier in turn order`}
+                        title="Move up (clockwise order)"
+                        style={{
+                          width: 24,
+                          height: 21,
+                          borderRadius: 5,
+                          border: '1px solid rgba(18,49,36,0.18)',
+                          background: '#fffdf9',
+                          color: '#14261c',
+                          opacity: idx === 0 ? 0.3 : 0.85,
+                          cursor: idx === 0 ? 'not-allowed' : 'pointer',
+                          display: 'grid',
+                          placeItems: 'center',
+                          padding: 0,
+                        }}
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === players.length - 1}
+                        onClick={() => movePlayer(player.id, 1)}
+                        aria-label={`Move ${player.name} later in turn order`}
+                        title="Move down (clockwise order)"
+                        style={{
+                          width: 24,
+                          height: 21,
+                          borderRadius: 5,
+                          border: '1px solid rgba(18,49,36,0.18)',
+                          background: '#fffdf9',
+                          color: '#14261c',
+                          opacity: idx === players.length - 1 ? 0.3 : 0.85,
+                          cursor: idx === players.length - 1 ? 'not-allowed' : 'pointer',
+                          display: 'grid',
+                          placeItems: 'center',
+                          padding: 0,
+                        }}
+                      >
+                        <ArrowDown size={12} />
+                      </button>
+                    </div>
+
                     {/* Token cycler */}
                     <button
                       type="button"

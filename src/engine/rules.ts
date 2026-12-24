@@ -1758,12 +1758,17 @@ export function applyAction(state: GameState, action: GameAction): GameState {
 
     case 'NEXT_TURN': {
       const nextIdx = nextActivePlayerIndex(state, action.nextPlayerId);
-      const nextTurn = nextIdx <= state.currentPlayerIndex ? state.turn + 1 : state.turn;
+      const isManualJump = Boolean(action.nextPlayerId);
+      const nextTurn =
+        !isManualJump && nextIdx <= state.currentPlayerIndex ? state.turn + 1 : state.turn;
       const nextPlayer = state.players[nextIdx];
+      const prevPlayer = state.players[state.currentPlayerIndex];
+      const playerChanged = Boolean(prevPlayer && nextPlayer && prevPlayer.id !== nextPlayer.id);
       let next: GameState = {
         ...state,
         currentPlayerIndex: nextIdx,
         turn: nextTurn,
+        lastDice: playerChanged ? null : state.lastDice,
         pendingPrompt:
           nextPlayer && nextPlayer.inJail && !nextPlayer.bankrupt
             ? {
@@ -1774,8 +1779,7 @@ export function applyAction(state: GameState, action: GameAction): GameState {
             : null,
       };
       // Reset previous player's doubles streak
-      const prevPlayer = state.players[state.currentPlayerIndex];
-      if (prevPlayer && prevPlayer.id !== nextPlayer?.id && prevPlayer.doublesStreak > 0) {
+      if (playerChanged && prevPlayer && prevPlayer.doublesStreak > 0) {
         next = updatePlayer(next, prevPlayer.id, (p) => ({ ...p, doublesStreak: 0 }));
       }
       return next;
