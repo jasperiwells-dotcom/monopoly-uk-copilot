@@ -651,6 +651,50 @@ function MayfairMindApp() {
             onPrimaryAction={handleHeroPrimaryAction}
           />
 
+          {/* Smart Decision-Driven Turn Card (sticky bottom dock on phones, clean right-column card on desktop) */}
+          <TurnDock
+            state={state}
+            markov={markov}
+            viewerId={viewerId}
+            canUndo={Boolean(stack && stack.past.length > 0)}
+            canRedo={Boolean(stack && stack.future.length > 0)}
+            pocketMode={pocketMode}
+            onUndo={() => setStack((prev) => (prev ? undoState(prev) : prev))}
+            onRedo={() => setStack((prev) => (prev ? redoState(prev) : prev))}
+            onTogglePocketMode={() => setPocketMode((p) => !p)}
+            onChangeFrictionMode={(mode) => dispatchAction({ type: 'SET_FRICTION_MODE', mode })}
+            onChangePlayStyle={(style) => dispatchAction({ type: 'SET_PLAY_STYLE', style })}
+            onRollDice={(playerId, die1, die2) =>
+              dispatchAction({ type: 'ROLL_DICE', playerId, die1, die2 })
+            }
+            onNextTurn={() => dispatchAction({ type: 'NEXT_TURN' })}
+            onSelectTurnPlayer={(playerId) => dispatchAction({ type: 'NEXT_TURN', nextPlayerId: playerId })}
+            onBuyProperty={(playerId, spaceId) =>
+              dispatchAction({ type: 'BUY_PROPERTY', playerId, spaceId })
+            }
+            onDeclineToAuction={(playerId, spaceId) =>
+              dispatchAction({ type: 'DECLINE_TO_AUCTION', playerId, spaceId })
+            }
+            onOpenAuction={(spaceId) => setAuctionSpaceId(spaceId)}
+            onPayRent={(fromPlayerId, toPlayerId, spaceId, amount) =>
+              dispatchAction(
+                { type: 'PAY_RENT', fromPlayerId, toPlayerId, spaceId, amount },
+                (next) => recordBigRentTilt(next, fromPlayerId, amount),
+              )
+            }
+            onPayTax={(playerId, spaceId, amount) =>
+              dispatchAction({ type: 'PAY_TAX', playerId, spaceId, amount })
+            }
+            onOpenCardDrawer={() => setCardDrawerOpen(true)}
+            onSkipCard={(playerId, deck) => dispatchAction({ type: 'SKIP_CARD', playerId, deck })}
+            onOpenLiquidation={() => setLiquidationOpen(true)}
+            onJailPay={(playerId) => dispatchAction({ type: 'JAIL_PAY', playerId })}
+            onJailUseGoojf={(playerId) => dispatchAction({ type: 'JAIL_USE_GOOJF', playerId })}
+            onJailRollFail={(playerId) => dispatchAction({ type: 'JAIL_ROLL_FAIL', playerId })}
+            onResolveMortgagedTransfer={handleResolveMortgagedTransfer}
+            onOpenTrades={() => setTab('trades')}
+          />
+
           {tab === 'play' && (
             <PlayerBar
               state={state}
@@ -700,50 +744,6 @@ function MayfairMindApp() {
           )}
         </div>
       </main>
-
-      {/* Sticky Bottom Thumb Dock */}
-      <TurnDock
-        state={state}
-        markov={markov}
-        viewerId={viewerId}
-        canUndo={Boolean(stack && stack.past.length > 0)}
-        canRedo={Boolean(stack && stack.future.length > 0)}
-        pocketMode={pocketMode}
-        onUndo={() => setStack((prev) => (prev ? undoState(prev) : prev))}
-        onRedo={() => setStack((prev) => (prev ? redoState(prev) : prev))}
-        onTogglePocketMode={() => setPocketMode((p) => !p)}
-        onChangeFrictionMode={(mode) => dispatchAction({ type: 'SET_FRICTION_MODE', mode })}
-        onChangePlayStyle={(style) => dispatchAction({ type: 'SET_PLAY_STYLE', style })}
-        onRollDice={(playerId, die1, die2) =>
-          dispatchAction({ type: 'ROLL_DICE', playerId, die1, die2 })
-        }
-        onNextTurn={() => dispatchAction({ type: 'NEXT_TURN' })}
-        onSelectTurnPlayer={(playerId) => dispatchAction({ type: 'NEXT_TURN', nextPlayerId: playerId })}
-        onBuyProperty={(playerId, spaceId) =>
-          dispatchAction({ type: 'BUY_PROPERTY', playerId, spaceId })
-        }
-        onDeclineToAuction={(playerId, spaceId) =>
-          dispatchAction({ type: 'DECLINE_TO_AUCTION', playerId, spaceId })
-        }
-        onOpenAuction={(spaceId) => setAuctionSpaceId(spaceId)}
-        onPayRent={(fromPlayerId, toPlayerId, spaceId, amount) =>
-          dispatchAction(
-            { type: 'PAY_RENT', fromPlayerId, toPlayerId, spaceId, amount },
-            (next) => recordBigRentTilt(next, fromPlayerId, amount),
-          )
-        }
-        onPayTax={(playerId, spaceId, amount) =>
-          dispatchAction({ type: 'PAY_TAX', playerId, spaceId, amount })
-        }
-        onOpenCardDrawer={() => setCardDrawerOpen(true)}
-        onSkipCard={(playerId, deck) => dispatchAction({ type: 'SKIP_CARD', playerId, deck })}
-        onOpenLiquidation={() => setLiquidationOpen(true)}
-        onJailPay={(playerId) => dispatchAction({ type: 'JAIL_PAY', playerId })}
-        onJailUseGoojf={(playerId) => dispatchAction({ type: 'JAIL_USE_GOOJF', playerId })}
-        onJailRollFail={(playerId) => dispatchAction({ type: 'JAIL_ROLL_FAIL', playerId })}
-        onResolveMortgagedTransfer={handleResolveMortgagedTransfer}
-        onOpenTrades={() => setTab('trades')}
-      />
 
       {/* Modals */}
       {inspectSpaceId !== null && (

@@ -223,6 +223,194 @@ p {
   }
 }
 
+/* ─── Smart Decision TurnDock (bottom thumb bar on phone, right-col card on desktop) ─── */
+.mm-turn-dock {
+  background: rgba(247, 242, 231, 0.98);
+  color: #14261c;
+  border: 1.5px solid rgba(200, 162, 82, 0.52);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-turn-dock[data-pocket="1"] {
+  background: rgba(15, 29, 23, 0.97);
+  color: #e8dcc0;
+  border-color: rgba(214, 195, 154, 0.3);
+}
+
+@media (max-width: 899px) {
+  .mm-turn-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    border-radius: 16px 16px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.25);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .mm-shell {
+    padding-bottom: 220px;
+  }
+}
+
+.mm-dock-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: rgba(200, 162, 82, 0.16);
+  border: 1.5px solid var(--brass);
+  border-radius: 11px;
+  padding: 9px 10px;
+}
+
+.mm-dock-prompt-danger {
+  background: rgba(159, 43, 43, 0.11);
+  border-color: rgba(159, 43, 43, 0.6);
+}
+
+.mm-dock-cta-emerald,
+.mm-dock-cta-brass,
+.mm-dock-cta-crimson,
+.mm-dock-cta-light {
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 9px;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  border: none;
+  white-space: nowrap;
+}
+
+.mm-dock-cta-emerald {
+  background: #165b3d;
+  color: #f7f2e7;
+}
+
+.mm-dock-cta-brass {
+  background: #8f6c22;
+  color: #fffdf9;
+}
+
+.mm-dock-cta-crimson {
+  background: #9f2b2b;
+  color: #fffdf9;
+}
+
+.mm-dock-cta-light {
+  background: #fffdf9;
+  color: #14261c;
+  border: 1px solid rgba(18, 49, 36, 0.25);
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-dock-cta-light {
+  background: #1f352b;
+  color: #e8dcc0;
+  border-color: rgba(214, 195, 154, 0.28);
+}
+
+.mm-die-btn {
+  min-height: 46px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 49, 36, 0.2);
+  background: #fffdf9;
+  color: #14261c;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  transition: transform 80ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.mm-die-btn:hover {
+  border-color: var(--brass);
+  background: #faf3e3;
+}
+
+.mm-die-btn:active {
+  transform: scale(0.95);
+}
+
+.mm-die-btn.is-double {
+  border: 2px solid #9f2b2b;
+  background: rgba(159, 43, 43, 0.14);
+  color: #7a1c1c;
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-die-btn {
+  background: #172b22;
+  color: #e8dcc0;
+  border-color: rgba(214, 195, 154, 0.24);
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-die-btn.is-double {
+  background: rgba(159, 43, 43, 0.34);
+  color: #ffd7d7;
+  border-color: #e06b6b;
+}
+
+.mm-dock-mini-btn {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(18, 49, 36, 0.16);
+  background: #fffdf9;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-dock-mini-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(214, 195, 154, 0.2);
+}
+
+.mm-dock-mini-pill {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 162, 82, 0.45);
+  background: rgba(200, 162, 82, 0.16);
+  color: #5e440d;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-dock-mini-pill {
+  color: #e2c27a;
+  background: rgba(200, 162, 82, 0.14);
+}
+
 /* ─── Cards ──────────────────────────────────────────────────────────────── */
 .mm-card {
   background: var(--cream);
