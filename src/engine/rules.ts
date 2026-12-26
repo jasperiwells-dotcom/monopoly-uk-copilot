@@ -29,6 +29,7 @@ import type {
   HistoryEntry,
   PlayStyle,
   PlayerPsychEvent,
+  PlayerDebt,
   PlayerState,
   PropertyGroup,
   PropertyOwnership,
@@ -762,7 +763,54 @@ function transferPropertyOwnership(
   }
 }
 
+/**
+ * Keeps `state.debts` in lock-step with player cash so a shortfall can never be lost:
+ * - any non-bankrupt player below £0 has a debt entry (creditor inferred from the prompt/action)
+ * - entries clear automatically once cash is back to £0+
+ * - a `liquidation_required` prompt is refreshed to the live shortfall and dropped once settled
+ */
+function reconcileDebts(state: GameState, action: GameAction): GameState {
+  const prevDebts = state.debts ?? {};
+  const debts: Record<string, PlayerDebt> = {};
+  let prompt = state.pendingPrompt;
+
+  for (const p of state.players) {
+    if (p.bankrupt || p.cash >= 0) continue;
+    const existing = prevDebts[p.id];
+    if (prompt?.type === 'liquidation_required' && prompt.playerId === p.id) {
+      debts[p.id] = { creditorId: prompt.creditorId, reason: prompt.reason };
+    } else if (existing) {
+      debts[p.id] = existing;
+    } else if (action.type === 'TRANSFER_CASH' && action.fromId === p.id) {
+      debts[p.id] = { creditorId: action.toId, reason: action.reason };
+    } else {
+      debts[p.id] = { creditorId: 'bank', reason: 'Cash dropped below £0' };
+    }
+  }
+
+  if (prompt?.type === 'liquidation_required') {
+    const liq = prompt;
+    const debtor = state.players.find((p) => p.id === liq.playerId);
+    if (!debtor || debtor.bankrupt || debtor.cash >= 0) {
+      prompt = null;
+    } else if (liq.amountOwed !== -debtor.cash) {
+      prompt = { ...liq, amountOwed: -debtor.cash };
+    }
+  }
+
+  const hadDebts = Object.keys(prevDebts).length > 0;
+  const hasDebts = Object.keys(debts).length > 0;
+  if (!hadDebts && !hasDebts && prompt === state.pendingPrompt) return state;
+  return { ...state, debts: hasDebts ? debts : undefined, pendingPrompt: prompt };
+}
+
 export function applyAction(state: GameState, action: GameAction): GameState {
+  const next = applyActionCore(state, action);
+  if (next === state) return state;
+  return reconcileDebts(next, action);
+}
+
+function applyActionCore(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'ROLL_DICE': {
       const player = getPlayer(state, action.playerId);
@@ -1454,6 +1502,32 @@ export function applyAction(state: GameState, action: GameAction): GameState {
       );
     }
 
+    case 'TRANSFER_CASH': {
+      const amount = Math.max(0, Math.round(action.amount));
+      if (amount === 0 || action.fromId === action.toId) return state;
+      const from = action.fromId === 'bank' ? null : getPlayer(state, action.fromId);
+      const to = action.toId === 'bank' ? null : getPlayer(state, action.toId);
+      if ((action.fromId !== 'bank' && !from) || (action.toId !== 'bank' && !to)) return state;
+      let next = state;
+      if (from) next = updatePlayer(next, from.id, (p) => ({ ...p, cash: p.cash - amount }));
+      if (to) next = updatePlayer(next, to.id, (p) => ({ ...p, cash: p.cash + amount }));
+      const fromName = from?.name ?? 'Bank';
+      const toName = to?.name ?? 'Bank';
+      return appendHistory(
+        next,
+        'TRANSFER_CASH',
+        from?.id ?? to?.id ?? null,
+        `${fromName} paid ${toName} £${amount}${action.reason ? ` (${action.reason})` : ''}.`,
+        from ? -amount : amount,
+      );
+    }
+
+    case 'DISMISS_SUGGESTION': {
+      const existing = state.dismissedSuggestions ?? [];
+      if (existing.includes(action.key)) return state;
+      return { ...state, dismissedSuggestions: [...existing, action.key].slice(-200) };
+    }
+
     case 'JAIL_PAY': {
       const player = getPlayer(state, action.playerId);
       if (!player || !player.inJail || player.cash < JAIL_FINE) return state;
@@ -1663,6 +1737,7 @@ export function applyAction(state: GameState, action: GameAction): GameState {
     }
 
     case 'APPLY_LIQUIDATION': {
+      const originalPrompt = state.pendingPrompt;
       let next = state;
       for (const step of action.steps) {
         if (step.kind === 'sell_house') {
@@ -1680,7 +1755,27 @@ export function applyAction(state: GameState, action: GameAction): GameState {
           });
         }
       }
-      return { ...next, pendingPrompt: null };
+      // Settle the payment that triggered the liquidation (previously it was silently dropped,
+      // leaving the payer with the raised cash and the creditor unpaid).
+      next = { ...next, pendingPrompt: originalPrompt };
+      if (originalPrompt?.type === 'pay_rent' && originalPrompt.fromPlayerId === action.playerId) {
+        return applyAction(next, {
+          type: 'PAY_RENT',
+          fromPlayerId: originalPrompt.fromPlayerId,
+          toPlayerId: originalPrompt.toPlayerId,
+          spaceId: originalPrompt.spaceId,
+          amount: originalPrompt.amount,
+        });
+      }
+      if (originalPrompt?.type === 'pay_tax' && originalPrompt.playerId === action.playerId) {
+        return applyAction(next, {
+          type: 'PAY_TAX',
+          playerId: originalPrompt.playerId,
+          spaceId: originalPrompt.spaceId,
+          amount: originalPrompt.amount,
+        });
+      }
+      return next;
     }
 
     case 'DECLARE_BANKRUPTCY': {
@@ -1708,7 +1803,9 @@ export function applyAction(state: GameState, action: GameAction): GameState {
       } else {
         const creditor = getPlayer(next, action.creditorId);
         if (!creditor) return state;
-        const creditorDelta = { value: Math.max(0, debtor.cash) };
+        // Debtor cash may be negative: the creditor was already credited the full debt when it
+        // was logged, so netting it here leaves them with exactly debtor's assets (official rule).
+        const creditorDelta = { value: debtor.cash };
 
         for (const [idStr, own] of Object.entries(ownershipCopy)) {
           if (own.ownerId !== debtor.id) continue;

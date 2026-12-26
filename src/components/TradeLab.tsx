@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { GROUP_LABELS, getSpace, isColourGroup, mortgageTransferFee, unmortgageCost } from '../data/ukBoard.ts';
 import { getCoachingCue } from '../engine/psychology.ts';
+import { tradeSuggestionKey } from '../engine/advisor.ts';
 import { groupHasBuildings } from '../engine/rules.ts';
 import { computeWinWinFrontier, evaluateTrade, findTopTrades } from '../engine/trades.ts';
 import type { GameState, MarkovResult, TradeProposal } from '../types/game.ts';
@@ -19,6 +20,11 @@ export interface TradeLabProps {
   viewerId: string;
   onExecuteTrade: (proposal: TradeProposal, fairGapTo: number) => void;
   onRejectTrade: (fromPlayerId: string, toPlayerId: string, fairGapTo: number, reason: string) => void;
+  onDismissSuggestion?: (key: string) => void;
+  /** Pre-load the builder with this proposal (e.g. "Tweak" on a suggested trade). */
+  initialProposal?: TradeProposal;
+  /** Default proposing player when no proposal is supplied. */
+  initialFromId?: string;
 }
 
 export function TradeLab({
@@ -27,8 +33,13 @@ export function TradeLab({
   viewerId,
   onExecuteTrade,
   onRejectTrade,
+  onDismissSuggestion,
+  initialProposal,
+  initialFromId,
 }: TradeLabProps) {
-  const [tab, setTab] = useState<'suggested' | 'builder'>('suggested');
+  const [tab, setTab] = useState<'suggested' | 'builder'>(
+    initialProposal || (initialFromId && initialFromId !== viewerId) ? 'builder' : 'suggested',
+  );
 
   const activeAll = useMemo(
     () => state.players.filter((p) => !p.bankrupt),
@@ -36,30 +47,36 @@ export function TradeLab({
   );
   const viewer = state.players.find((p) => p.id === viewerId) ?? activeAll[0] ?? state.players[0];
 
-  const [fromId, setFromId] = useState<string>(viewerId);
+  const [fromId, setFromId] = useState<string>(
+    initialProposal?.fromPlayerId ?? initialFromId ?? viewerId,
+  );
   const fromPlayer = activeAll.find((p) => p.id === fromId) ?? viewer;
   const partners = useMemo(
     () => activeAll.filter((p) => p.id !== fromPlayer?.id),
     [activeAll, fromPlayer?.id],
   );
 
-  const [partnerId, setPartnerId] = useState<string>(partners[0]?.id ?? '');
+  const [partnerId, setPartnerId] = useState<string>(initialProposal?.toPlayerId ?? partners[0]?.id ?? '');
   const activePartner = partners.find((o) => o.id === partnerId) ?? partners[0];
 
-  const [offeringIds, setOfferingIds] = useState<number[]>([]);
-  const [requestingIds, setRequestingIds] = useState<number[]>([]);
+  const [offeringIds, setOfferingIds] = useState<number[]>(initialProposal?.offering.propertyIds ?? []);
+  const [requestingIds, setRequestingIds] = useState<number[]>(initialProposal?.requesting.propertyIds ?? []);
   // Signed cash: positive = Side A pays Side B, negative = Side B pays Side A
-  const [signedCash, setSignedCash] = useState<number>(0);
-  const [offerGoojf, setOfferGoojf] = useState<number>(0);
-  const [requestGoojf, setRequestGoojf] = useState<number>(0);
+  const [signedCash, setSignedCash] = useState<number>(
+    initialProposal ? initialProposal.offering.cash - initialProposal.requesting.cash : 0,
+  );
+  const [offerGoojf, setOfferGoojf] = useState<number>(initialProposal?.offering.goojfCards ?? 0);
+  const [requestGoojf, setRequestGoojf] = useState<number>(initialProposal?.requesting.goojfCards ?? 0);
   const [mortgagedChoices, setMortgagedChoices] = useState<
     Record<number, 'unmortgage_now' | 'keep_mortgaged'>
-  >({});
+  >(initialProposal?.mortgagedChoices ?? {});
 
-  const suggestions = useMemo(
-    () => findTopTrades(state, viewerId, 3, markov),
-    [state, viewerId, markov],
-  );
+  const suggestions = useMemo(() => {
+    const dismissed = new Set(state.dismissedSuggestions ?? []);
+    return findTopTrades(state, viewerId, 6, markov)
+      .filter((s) => !dismissed.has(tradeSuggestionKey(s.proposal)))
+      .slice(0, 3);
+  }, [state, viewerId, markov]);
 
   const ownedBy = (pid: string | undefined) =>
     pid
@@ -278,23 +295,57 @@ export function TradeLab({
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fairGap =
+                          sug.evaluation.toBreakdown.effectiveValue -
+                          sug.evaluation.fromBreakdown.effectiveValue;
+                        onRejectTrade(
+                          sug.proposal.fromPlayerId,
+                          sug.proposal.toPlayerId,
+                          fairGap,
+                          `Declined suggested trade (${pct}% est. odds)`,
+                        );
+                        onDismissSuggestion?.(tradeSuggestionKey(sug.proposal));
+                      }}
+                      style={{
+                        flex: '0 1 auto',
+                        minHeight: 46,
+                        padding: '0 12px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(159,43,43,0.45)',
+                        background: 'rgba(159,43,43,0.08)',
+                        color: '#7a1c1c',
+                        fontWeight: 800,
+                        fontSize: 13,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <ThumbsDown size={14} />
+                      Declined
+                    </button>
                     <button
                       type="button"
                       onClick={() => loadIntoBuilder(sug.proposal)}
                       style={{
                         flex: 1,
-                        minHeight: 42,
+                        minHeight: 46,
                         borderRadius: 10,
                         border: '1px solid rgba(18,49,36,0.2)',
                         background: '#fffdf9',
                         color: '#14261c',
                         fontWeight: 800,
-                        fontSize: 12.5,
+                        fontSize: 13,
                         cursor: 'pointer',
                       }}
                     >
-                      Tweak in Builder
+                      Tweak
                     </button>
                     <button
                       type="button"
@@ -305,14 +356,14 @@ export function TradeLab({
                         )
                       }
                       style={{
-                        flex: 1,
-                        minHeight: 42,
+                        flex: 1.2,
+                        minHeight: 46,
                         borderRadius: 10,
                         border: 'none',
                         background: '#123124',
                         color: '#e2c27a',
                         fontWeight: 800,
-                        fontSize: 12.5,
+                        fontSize: 13,
                         cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -320,8 +371,8 @@ export function TradeLab({
                         gap: 5,
                       }}
                     >
-                      <Check size={14} />
-                      Execute Trade
+                      <Check size={15} />
+                      Accepted
                     </button>
                   </div>
                 </article>

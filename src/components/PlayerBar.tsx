@@ -150,6 +150,12 @@ export function PlayerBar({
                     <span>{posLabel}</span>
                   </span>
 
+                  {state.debts?.[player.id] && (
+                    <span className="mm-pill mm-pill-crimson mm-num" title={state.debts[player.id].reason}>
+                      Owes £{Math.abs(player.cash)}
+                    </span>
+                  )}
+
                   {player.inJail && (
                     <span className="mm-pill mm-pill-crimson mm-num" title="Jail turn">
                       J{jailTurnDisplay}

@@ -351,6 +351,19 @@ export type GameAction =
       reason: string;
     }
   | {
+      /** Single ledger entry moving cash between two parties (either side may be the Bank). */
+      type: 'TRANSFER_CASH';
+      fromId: string | 'bank';
+      toId: string | 'bank';
+      amount: number;
+      reason: string;
+    }
+  | {
+      /** Hide a suggestion (declined trade, skipped build) so the advisor stops re-surfacing it. */
+      type: 'DISMISS_SUGGESTION';
+      key: string;
+    }
+  | {
       type: 'JAIL_PAY';
       playerId: string;
     }
@@ -443,6 +456,18 @@ export interface GameState {
   playStyle: PlayStyle;
   history: HistoryEntry[];
   winHistory: Array<{ turn: number; stats: PlayerWinStats[] }>;
+  /**
+   * Outstanding debts: present for every non-bankrupt player whose cash is below £0.
+   * Maintained automatically by `applyAction` so shortfalls survive NEXT_TURN.
+   */
+  debts?: Record<string, PlayerDebt>;
+  /** Suggestion keys the table has declined / skipped (filtered out of advice). */
+  dismissedSuggestions?: string[];
+}
+
+export interface PlayerDebt {
+  creditorId: string | 'bank';
+  reason: string;
 }
 
 // ─── Analysis / Engine Output Contracts (Phase 2 & Phase 3) ───────────────────
@@ -569,6 +594,11 @@ export interface SimulationSummary {
   confidenceMargin: number;
 }
 
+export type SuggestedAction =
+  | { kind: 'build'; key: string; playerId: string; spaceId: number; cost: number }
+  | { kind: 'unmortgage'; key: string; playerId: string; spaceId: number; cost: number }
+  | { kind: 'trade'; key: string; proposal: TradeProposal; fairGapTo: number };
+
 export interface AdvisorVerdict {
   headline: string;
   badge: string;
@@ -576,5 +606,6 @@ export interface AdvisorVerdict {
   actionLabel: string;
   summary: string;
   winProbDelta?: number;
+  suggestedAction?: SuggestedAction;
   mathBreakdown: MathBreakdownItem[];
 }

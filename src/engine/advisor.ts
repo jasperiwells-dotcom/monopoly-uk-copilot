@@ -7,7 +7,14 @@ import type {
   MathBreakdownItem,
   PlayerState,
   PlayerWinStats,
+  TradeProposal,
 } from '../types/game.ts';
+
+export function tradeSuggestionKey(proposal: TradeProposal): string {
+  const off = [...proposal.offering.propertyIds].sort((a, b) => a - b).join(',');
+  const req = [...proposal.requesting.propertyIds].sort((a, b) => a - b).join(',');
+  return `trade:${proposal.fromPlayerId}:${proposal.toPlayerId}:${off}:${req}`;
+}
 import {
   computeAuctionAdvice,
   computeBuyAdvice,
@@ -527,6 +534,7 @@ export function getHeroAdvice(
     };
   }
 
+  const dismissed = new Set(state.dismissedSuggestions ?? []);
   const supply = bankSupply(state);
   const buildRecs = computeBuildRecommendations(state, viewer.id, mk);
 
@@ -552,16 +560,27 @@ export function getHeroAdvice(
 
   // 2b. Critical / High-Priority House Build (with safe buffer)
   const topBuild = buildRecs.find(
-    (r) => (r.priority === 'critical' || r.priority === 'high') && r.safetyBufferOk,
+    (r) =>
+      (r.priority === 'critical' || r.priority === 'high') &&
+      r.safetyBufferOk &&
+      !dismissed.has(`build:${viewer.id}:${r.spaceId}:${r.toHouses}`),
   );
   if (topBuild) {
     const sp = getSpace(topBuild.spaceId);
+    const key = `build:${viewer.id}:${topBuild.spaceId}:${topBuild.toHouses}`;
     return {
       headline: `Build on ${sp.shortName} (${topBuild.fromHouses}→${topBuild.toHouses})`,
       badge: topBuild.triggersHousingFreeze ? 'Housing Freeze' : topBuild.priority === 'critical' ? 'Critical Build' : 'High-ROI Build',
       badgeTone: 'emerald',
       actionLabel: `Build for £${topBuild.cost}`,
       summary: topBuild.reasoning,
+      suggestedAction: {
+        kind: 'build',
+        key,
+        playerId: viewer.id,
+        spaceId: topBuild.spaceId,
+        cost: topBuild.cost,
+      },
       mathBreakdown: topBuild.mathBreakdown,
     };
   }
@@ -598,16 +617,25 @@ export function getHeroAdvice(
   const topUnmortgage = unmortgageOpts.find(
     (u) =>
       viewer.cash >= u.unmortgageCost + 120 &&
-      (u.unlocksBuilding || u.paybackTurns <= 15),
+      (u.unlocksBuilding || u.paybackTurns <= 15) &&
+      !dismissed.has(`unmortgage:${viewer.id}:${u.spaceId}`),
   );
   if (topUnmortgage) {
     const sp = getSpace(topUnmortgage.spaceId);
+    const key = `unmortgage:${viewer.id}:${topUnmortgage.spaceId}`;
     return {
       headline: `Unmortgage ${sp.shortName} (£${topUnmortgage.unmortgageCost})`,
       badge: topUnmortgage.unlocksBuilding ? 'Unlock Build' : 'High-ROI Lift',
       badgeTone: 'emerald',
       actionLabel: `Lift for £${topUnmortgage.unmortgageCost}`,
       summary: topUnmortgage.reasoning,
+      suggestedAction: {
+        kind: 'unmortgage',
+        key,
+        playerId: viewer.id,
+        spaceId: topUnmortgage.spaceId,
+        cost: topUnmortgage.unmortgageCost,
+      },
       mathBreakdown: [
         { label: 'Unmortgage Cost', value: `£${topUnmortgage.unmortgageCost}`, detail: 'Mortgage + 10% exact UK fee', tone: 'neutral' },
         { label: 'Expected Rent Gain', value: `+£${topUnmortgage.expectedRentGainPerTurn.toFixed(1)}/turn`, tone: 'positive' },
@@ -618,18 +646,31 @@ export function getHeroAdvice(
   }
 
   // 2e. Top Proactive Trade
-  const topTrades = findTopTrades(state, viewer.id, 1, mk);
-  if (topTrades.length > 0 && topTrades[0].evaluation.netWinProbDeltaFrom >= 0.01) {
-    const best = topTrades[0];
-    const wpDelta = best.evaluation.netWinProbDeltaFrom;
+  const topTrades = findTopTrades(state, viewer.id, 5, mk);
+  const bestTrade = topTrades.find((t) => {
+    if (t.evaluation.netWinProbDeltaFrom < 0.01) return false;
+    const key = tradeSuggestionKey(t.proposal);
+    return !dismissed.has(key);
+  });
+  if (bestTrade) {
+    const wpDelta = bestTrade.evaluation.netWinProbDeltaFrom;
+    const key = tradeSuggestionKey(bestTrade.proposal);
     return {
-      headline: best.headline,
+      headline: bestTrade.headline,
       badge: 'Top Trade',
       badgeTone: 'emerald',
-      actionLabel: `Float Deal (${formatPct(best.evaluation.acceptanceProbability)})`,
-      summary: best.rationale,
+      actionLabel: `Float Deal (${formatPct(bestTrade.evaluation.acceptanceProbability)})`,
+      summary: bestTrade.rationale,
       winProbDelta: wpDelta,
-      mathBreakdown: best.evaluation.mathBreakdown,
+      suggestedAction: {
+        kind: 'trade',
+        key,
+        proposal: bestTrade.proposal,
+        fairGapTo:
+          bestTrade.evaluation.toBreakdown.effectiveValue -
+          bestTrade.evaluation.fromBreakdown.effectiveValue,
+      },
+      mathBreakdown: bestTrade.evaluation.mathBreakdown,
     };
   }
 

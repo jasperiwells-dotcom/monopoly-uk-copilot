@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Banknote,
   ChevronRight,
   Dices,
   Gavel,
+  Hammer,
   Landmark,
   Layers,
   Moon,
@@ -16,12 +18,15 @@ import {
 } from 'lucide-react';
 import { JAIL_FINE, getSpace } from '../data/ukBoard.ts';
 import { computeJailAdvice } from '../engine/ev.ts';
+import { computeLiquidationPlan } from '../engine/liquidation.ts';
 import type {
   FrictionMode,
   GameState,
+  LiquidationStep,
   MarkovResult,
   PlayStyle,
 } from '../types/game.ts';
+import type { ActionMode } from './ActionSheet.tsx';
 
 export interface TurnDockProps {
   state: GameState;
@@ -46,11 +51,13 @@ export interface TurnDockProps {
   onOpenCardDrawer: () => void;
   onSkipCard: (playerId: string, deck: 'chance' | 'community_chest') => void;
   onOpenLiquidation: () => void;
+  onApplyLiquidation: (playerId: string, steps: LiquidationStep[]) => void;
   onJailPay: (playerId: string) => void;
   onJailUseGoojf: (playerId: string) => void;
   onJailRollFail: (playerId: string) => void;
   onResolveMortgagedTransfer: (choice: 'unmortgage_now' | 'keep_mortgaged') => void;
   onOpenTrades: () => void;
+  onOpenActionSheet: (mode: ActionMode, playerId?: string) => void;
 }
 
 const DIE_FACES = [1, 2, 3, 4, 5, 6] as const;
@@ -78,14 +85,17 @@ export function TurnDock({
   onOpenCardDrawer,
   onSkipCard,
   onOpenLiquidation,
+  onApplyLiquidation,
   onJailPay,
   onJailUseGoojf,
   onJailRollFail,
   onResolveMortgagedTransfer,
-  onOpenTrades,
+  onOpenTrades: _onOpenTrades,
+  onOpenActionSheet,
 }: TurnDockProps) {
   const [die1, setDie1] = useState<number | null>(null);
   const [jailDoublesOpen, setJailDoublesOpen] = useState(false);
+  const [confirmSkipNext, setConfirmSkipNext] = useState(false);
 
   const activePlayer = state.players[state.currentPlayerIndex] ?? state.players[0];
   const prompt = state.pendingPrompt;
@@ -100,7 +110,34 @@ export function TurnDock({
     setLastResetKey(resetKey);
     if (die1 !== null) setDie1(null);
     if (jailDoublesOpen) setJailDoublesOpen(false);
+    if (confirmSkipNext) setConfirmSkipNext(false);
   }
+
+  const shortfallTarget = useMemo(() => {
+    if (!prompt) return null;
+    if (prompt.type === 'pay_rent') {
+      const payer = state.players.find((p) => p.id === prompt.fromPlayerId);
+      if (payer && payer.cash < prompt.amount) {
+        return { playerId: payer.id, amount: prompt.amount };
+      }
+    } else if (prompt.type === 'pay_tax') {
+      const payer = state.players.find((p) => p.id === prompt.playerId);
+      if (payer && payer.cash < prompt.amount) {
+        return { playerId: payer.id, amount: prompt.amount };
+      }
+    } else if (prompt.type === 'liquidation_required') {
+      const payer = state.players.find((p) => p.id === prompt.playerId);
+      if (payer && payer.cash < 0) {
+        return { playerId: payer.id, amount: 0 };
+      }
+    }
+    return null;
+  }, [prompt, state.players]);
+
+  const shortfallPlan = useMemo(() => {
+    if (!shortfallTarget) return null;
+    return computeLiquidationPlan(state, shortfallTarget.playerId, shortfallTarget.amount, markov);
+  }, [state, shortfallTarget, markov]);
 
   // Laptop keyboard shortcut: press keys 1–6 to enter Die 1 then Die 2 immediately
   useEffect(() => {
@@ -239,26 +276,48 @@ export function TurnDock({
       const from = state.players.find((p) => p.id === prompt.fromPlayerId) ?? activePlayer;
       const to = state.players.find((p) => p.id === prompt.toPlayerId);
       const needsCash = from.cash < prompt.amount;
+      const canAutoPlan = Boolean(needsCash && shortfallPlan?.isSolvable && shortfallPlan.steps.length > 0);
+      const planSummary = canAutoPlan
+        ? shortfallPlan!.steps
+            .map((s) => `${s.kind === 'mortgage' ? 'mortgage' : 'sell'} ${getSpace(s.spaceId).shortName}`)
+            .join(', ')
+        : '';
       return (
         <div className={needsCash ? 'mm-dock-prompt mm-dock-prompt-danger' : 'mm-dock-prompt'}>
-          <div style={{ minWidth: 0, flex: '1 1 160px' }}>
-            <div style={{ fontSize: 13, fontWeight: 800 }}>
+          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+            <div style={{ fontSize: 14, fontWeight: 800 }}>
               {from.token} {from.name} owes {to?.token} {to?.name ?? 'owner'} £{prompt.amount}
             </div>
-            <div style={{ fontSize: 11.5, opacity: 0.78, fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: 12, opacity: 0.82, fontVariantNumeric: 'tabular-nums' }}>
               Rent on {space.shortName} · Cash £{from.cash}
               {needsCash ? ` · Short £${prompt.amount - from.cash}` : ''}
             </div>
+            {canAutoPlan && (
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#7a1c1c', marginTop: 3 }}>
+                Cheapest: {planSummary} (+£{shortfallPlan!.totalRaised})
+              </div>
+            )}
           </div>
           {needsCash ? (
-            <button
-              type="button"
-              onClick={onOpenLiquidation}
-              className="mm-dock-cta-crimson"
-            >
-              <ShieldAlert size={14} />
-              Raise £{prompt.amount - from.cash}
-            </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {canAutoPlan && (
+                <button
+                  type="button"
+                  onClick={() => onApplyLiquidation(from.id, shortfallPlan!.steps)}
+                  className="mm-dock-cta-crimson"
+                >
+                  <ShieldAlert size={15} />
+                  Confirm &amp; Pay £{prompt.amount}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenLiquidation}
+                className={canAutoPlan ? 'mm-dock-cta-light' : 'mm-dock-cta-crimson'}
+              >
+                {canAutoPlan ? 'Custom…' : `Raise £${prompt.amount - from.cash}`}
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -276,21 +335,48 @@ export function TurnDock({
       const space = getSpace(prompt.spaceId);
       const payer = state.players.find((p) => p.id === prompt.playerId) ?? activePlayer;
       const needsCash = payer.cash < prompt.amount;
+      const canAutoPlan = Boolean(needsCash && shortfallPlan?.isSolvable && shortfallPlan.steps.length > 0);
+      const planSummary = canAutoPlan
+        ? shortfallPlan!.steps
+            .map((s) => `${s.kind === 'mortgage' ? 'mortgage' : 'sell'} ${getSpace(s.spaceId).shortName}`)
+            .join(', ')
+        : '';
       return (
         <div className={needsCash ? 'mm-dock-prompt mm-dock-prompt-danger' : 'mm-dock-prompt'}>
-          <div style={{ minWidth: 0, flex: '1 1 160px' }}>
-            <div style={{ fontSize: 13, fontWeight: 800 }}>
+          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+            <div style={{ fontSize: 14, fontWeight: 800 }}>
               {payer.token} {payer.name} — {space.name}
             </div>
-            <div style={{ fontSize: 11.5, opacity: 0.78, fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ fontSize: 12, opacity: 0.82, fontVariantNumeric: 'tabular-nums' }}>
               Official UK flat tax £{prompt.amount} · Cash £{payer.cash}
+              {needsCash ? ` · Short £${prompt.amount - payer.cash}` : ''}
             </div>
+            {canAutoPlan && (
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#7a1c1c', marginTop: 3 }}>
+                Cheapest: {planSummary} (+£{shortfallPlan!.totalRaised})
+              </div>
+            )}
           </div>
           {needsCash ? (
-            <button type="button" onClick={onOpenLiquidation} className="mm-dock-cta-crimson">
-              <ShieldAlert size={14} />
-              Raise £{prompt.amount - payer.cash}
-            </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {canAutoPlan && (
+                <button
+                  type="button"
+                  onClick={() => onApplyLiquidation(payer.id, shortfallPlan!.steps)}
+                  className="mm-dock-cta-crimson"
+                >
+                  <ShieldAlert size={15} />
+                  Confirm &amp; Pay £{prompt.amount}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenLiquidation}
+                className={canAutoPlan ? 'mm-dock-cta-light' : 'mm-dock-cta-crimson'}
+              >
+                {canAutoPlan ? 'Custom…' : `Raise £${prompt.amount - payer.cash}`}
+              </button>
+            </div>
           ) : (
             <button
               type="button"
@@ -310,16 +396,16 @@ export function TurnDock({
       return (
         <div className="mm-dock-prompt">
           <div style={{ minWidth: 0, flex: '1 1 160px' }}>
-            <div style={{ fontSize: 13, fontWeight: 800 }}>
+            <div style={{ fontSize: 14, fontWeight: 800 }}>
               {drawer.token} {drawer.name} drew {deckLabel}
             </div>
-            <div style={{ fontSize: 11.5, opacity: 0.78 }}>
+            <div style={{ fontSize: 12, opacity: 0.78 }}>
               Log the card so deck odds &amp; position stay exact
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button type="button" onClick={onOpenCardDrawer} className="mm-dock-cta-brass">
-              <Layers size={14} />
+              <Layers size={15} />
               Log Card
             </button>
             <button
@@ -339,11 +425,11 @@ export function TurnDock({
       return (
         <div className="mm-dock-prompt">
           <div style={{ minWidth: 0, flex: '1 1 160px' }}>
-            <div style={{ fontSize: 13, fontWeight: 800 }}>
+            <div style={{ fontSize: 14, fontWeight: 800 }}>
               {recipient.token} {recipient.name}: {prompt.spaceIds.length} mortgaged deed
               {prompt.spaceIds.length > 1 ? 's' : ''}
             </div>
-            <div style={{ fontSize: 11.5, opacity: 0.78 }}>
+            <div style={{ fontSize: 12, opacity: 0.78 }}>
               UK rule: lift now (55% total) or keep mortgaged (10% now + 55% later)
             </div>
           </div>
@@ -369,18 +455,44 @@ export function TurnDock({
 
     if (prompt.type === 'liquidation_required') {
       const debtor = state.players.find((p) => p.id === prompt.playerId) ?? activePlayer;
+      const canAutoPlan = Boolean(shortfallPlan?.isSolvable && shortfallPlan.steps.length > 0);
+      const planSummary = canAutoPlan
+        ? shortfallPlan!.steps
+            .map((s) => `${s.kind === 'mortgage' ? 'mortgage' : 'sell'} ${getSpace(s.spaceId).shortName}`)
+            .join(', ')
+        : '';
       return (
         <div className="mm-dock-prompt mm-dock-prompt-danger">
-          <div style={{ minWidth: 0, flex: '1 1 160px' }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#b92b27' }}>
+          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#b92b27' }}>
               {debtor.token} {debtor.name} needs £{prompt.amountOwed}
             </div>
-            <div style={{ fontSize: 11.5, opacity: 0.8 }}>{prompt.reason}</div>
+            <div style={{ fontSize: 12, opacity: 0.82 }}>{prompt.reason}</div>
+            {canAutoPlan && (
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: '#7a1c1c', marginTop: 3 }}>
+                Cheapest: {planSummary} (+£{shortfallPlan!.totalRaised})
+              </div>
+            )}
           </div>
-          <button type="button" onClick={onOpenLiquidation} className="mm-dock-cta-crimson">
-            <ShieldAlert size={14} />
-            Optimal Plan
-          </button>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {canAutoPlan && (
+              <button
+                type="button"
+                onClick={() => onApplyLiquidation(debtor.id, shortfallPlan!.steps)}
+                className="mm-dock-cta-crimson"
+              >
+                <ShieldAlert size={15} />
+                Confirm Plan
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onOpenLiquidation}
+              className={canAutoPlan ? 'mm-dock-cta-light' : 'mm-dock-cta-crimson'}
+            >
+              {canAutoPlan ? 'Custom…' : 'Optimal Plan'}
+            </button>
+          </div>
         </div>
       );
     }
@@ -453,32 +565,45 @@ export function TurnDock({
           </div>
         </div>
 
-        {/* Only show Next Turn when there isn't a blocking landing prompt */}
-        {!prompt && (
-          <button
-            type="button"
-            onClick={onNextTurn}
-            className="mm-btn"
-            style={{
-              minHeight: 36,
-              padding: '0 12px',
-              borderRadius: 9,
-              border: 'none',
-              background: pocketMode ? '#c8a252' : '#123124',
-              color: pocketMode ? '#0d1a14' : '#f7f2e7',
-              fontWeight: 800,
-              fontSize: 12,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 3,
-              flexShrink: 0,
-            }}
-          >
-            Next Turn
-            <ChevronRight size={14} />
-          </button>
-        )}
+        {/* Next Turn is always accessible; if a prompt is unresolved, ask for a 1-tap confirm */}
+        <button
+          type="button"
+          onClick={() => {
+            if (prompt && !confirmSkipNext) {
+              setConfirmSkipNext(true);
+              return;
+            }
+            setConfirmSkipNext(false);
+            onNextTurn();
+          }}
+          className="mm-btn"
+          style={{
+            minHeight: 44,
+            padding: '0 14px',
+            borderRadius: 10,
+            border: confirmSkipNext ? '1.5px solid #9f2b2b' : 'none',
+            background: confirmSkipNext
+              ? '#9f2b2b'
+              : pocketMode
+                ? '#c8a252'
+                : '#123124',
+            color: confirmSkipNext
+              ? '#fffdf9'
+              : pocketMode
+                ? '#0d1a14'
+                : '#f7f2e7',
+            fontWeight: 800,
+            fontSize: 13,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+            flexShrink: 0,
+          }}
+        >
+          {confirmSkipNext ? 'Skip & Next?' : 'Next Turn'}
+          <ChevronRight size={15} />
+        </button>
       </div>
 
       {/* 1-Tap Turn Switcher (jump straight to whoever rolled — hidden during blocking prompts) */}
@@ -766,6 +891,79 @@ export function TurnDock({
         </div>
       )}
 
+      {/* Outstanding debt alert if any player is below £0 */}
+      {state.debts && Object.keys(state.debts).length > 0 && (
+        <div className="mm-dock-debt-row">
+          {Object.entries(state.debts).map(([pid, debt]) => {
+            const p = state.players.find((pl) => pl.id === pid);
+            if (!p) return null;
+            const creditorName =
+              debt.creditorId === 'bank'
+                ? 'Bank'
+                : state.players.find((pl) => pl.id === debt.creditorId)?.name ?? 'creditor';
+            return (
+              <button
+                key={pid}
+                type="button"
+                className="mm-dock-debt-pill"
+                onClick={() => onOpenActionSheet('mortgage', pid)}
+              >
+                <ShieldAlert size={14} />
+                <span>
+                  {p.token} {p.name} short £{Math.abs(p.cash)} ({creditorName}) — Raise cash
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Persistent Out-of-Turn Action Bar */}
+      <div className="mm-action-bar" role="toolbar" aria-label="Quick player actions">
+        <button
+          type="button"
+          className="mm-action-bar-btn"
+          onClick={() => onOpenActionSheet('trade', activePlayer.id)}
+        >
+          <ArrowLeftRight size={16} />
+          <span>Trade</span>
+        </button>
+        <button
+          type="button"
+          className="mm-action-bar-btn"
+          onClick={() => onOpenActionSheet('build', activePlayer.id)}
+        >
+          <Hammer size={16} />
+          <span>Build</span>
+        </button>
+        <button
+          type="button"
+          className="mm-action-bar-btn"
+          onClick={() => onOpenActionSheet('mortgage', activePlayer.id)}
+        >
+          <Landmark size={16} />
+          <span>Mortgage</span>
+        </button>
+        <button
+          type="button"
+          className="mm-action-bar-btn"
+          onClick={() => onOpenActionSheet('cash', activePlayer.id)}
+        >
+          <Banknote size={16} />
+          <span>Cash</span>
+        </button>
+        <button
+          type="button"
+          className="mm-action-bar-btn"
+          disabled={!canUndo}
+          onClick={onUndo}
+          style={{ opacity: canUndo ? 1 : 0.38 }}
+        >
+          <Undo2 size={16} />
+          <span>Undo</span>
+        </button>
+      </div>
+
       {/* Compact Utility Bar */}
       <div
         style={{
@@ -780,17 +978,6 @@ export function TurnDock({
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <button
             type="button"
-            disabled={!canUndo}
-            onClick={onUndo}
-            aria-label="Undo"
-            title="Undo"
-            className="mm-dock-mini-btn"
-            style={{ opacity: canUndo ? 1 : 0.35 }}
-          >
-            <Undo2 size={14} />
-          </button>
-          <button
-            type="button"
             disabled={!canRedo}
             onClick={onRedo}
             aria-label="Redo"
@@ -799,15 +986,6 @@ export function TurnDock({
             style={{ opacity: canRedo ? 1 : 0.35 }}
           >
             <Redo2 size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenTrades}
-            className="mm-dock-mini-btn"
-            title="Open Trade Lab"
-          >
-            <ArrowLeftRight size={12} />
-            <span>Trade</span>
           </button>
           <button
             type="button"

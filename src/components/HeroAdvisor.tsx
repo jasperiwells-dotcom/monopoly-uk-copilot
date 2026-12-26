@@ -3,13 +3,17 @@ import {
   AlertTriangle,
   ArrowRight,
   Calculator,
+  Check,
   ChevronDown,
   ChevronUp,
   Info,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
+  ThumbsDown,
+  X,
 } from 'lucide-react';
-import type { AdvisorVerdict } from '../types/game.ts';
+import type { AdvisorVerdict, SuggestedAction, TradeProposal } from '../types/game.ts';
 
 export interface HeroAdvisorAlert {
   id: string;
@@ -22,6 +26,9 @@ export interface HeroAdvisorProps {
   verdict: AdvisorVerdict;
   alerts?: HeroAdvisorAlert[];
   onPrimaryAction?: () => void;
+  onExecuteSuggestion?: (action: SuggestedAction) => void;
+  onDismissSuggestion?: (action: SuggestedAction) => void;
+  onTweakTrade?: (proposal: TradeProposal) => void;
 }
 
 function formatWinDelta(delta: number): string {
@@ -41,6 +48,9 @@ export function HeroAdvisor({
   verdict,
   alerts,
   onPrimaryAction,
+  onExecuteSuggestion,
+  onDismissSuggestion,
+  onTweakTrade,
 }: HeroAdvisorProps) {
   const [showMath, setShowMath] = useState(false);
   const [activeAlertId, setActiveAlertId] = useState<string | null>(null);
@@ -52,6 +62,7 @@ export function HeroAdvisor({
   const cardClass = `mm-card mm-hero mm-hero-${verdict.badgeTone}`;
   const hasDelta = verdict.winProbDelta !== undefined;
   const deltaPositive = (verdict.winProbDelta ?? 0) >= 0;
+  const sug = verdict.suggestedAction;
 
   return (
     <article className={cardClass} aria-label="Mayfair Mind Advisor Verdict">
@@ -123,18 +134,68 @@ export function HeroAdvisor({
           </div>
         )}
 
-        {(onPrimaryAction || hasMath) && (
+        {(sug || onPrimaryAction || hasMath) && (
           <div className="mm-row" style={{ gap: 8, flexWrap: 'wrap', paddingTop: 2 }}>
-            {onPrimaryAction && verdict.actionLabel && (
-              <button
-                type="button"
-                className="mm-btn mm-btn-primary"
-                style={{ flex: '1 1 160px' }}
-                onClick={onPrimaryAction}
-              >
-                <span>{verdict.actionLabel}</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </button>
+            {sug && onExecuteSuggestion && onDismissSuggestion ? (
+              <>
+                <button
+                  type="button"
+                  className="mm-btn mm-btn-primary"
+                  style={{ flex: '1 1 130px', minHeight: 46 }}
+                  onClick={() => onExecuteSuggestion(sug)}
+                >
+                  <Check size={16} aria-hidden="true" />
+                  <span>
+                    {sug.kind === 'trade'
+                      ? 'Accepted'
+                      : sug.kind === 'build'
+                        ? `Build £${sug.cost}`
+                        : `Lift £${sug.cost}`}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="mm-btn mm-btn-ghost"
+                  style={{
+                    minHeight: 46,
+                    border: '1px solid rgba(159,43,43,0.4)',
+                    color: '#8a1e1e',
+                    background: 'rgba(159,43,43,0.07)',
+                    flex: '0 1 auto',
+                  }}
+                  onClick={() => onDismissSuggestion(sug)}
+                >
+                  {sug.kind === 'trade' ? <ThumbsDown size={15} aria-hidden="true" /> : <X size={15} aria-hidden="true" />}
+                  <span>{sug.kind === 'trade' ? 'Declined' : 'Skip'}</span>
+                </button>
+                {sug.kind === 'trade' && onTweakTrade && (
+                  <button
+                    type="button"
+                    className="mm-btn mm-btn-ghost"
+                    style={{
+                      minHeight: 46,
+                      border: '1px solid var(--cream-border-strong)',
+                    }}
+                    onClick={() => onTweakTrade(sug.proposal)}
+                  >
+                    <SlidersHorizontal size={15} aria-hidden="true" />
+                    <span>Tweak</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              onPrimaryAction &&
+              verdict.actionLabel && (
+                <button
+                  type="button"
+                  className="mm-btn mm-btn-primary"
+                  style={{ flex: '1 1 160px', minHeight: 46 }}
+                  onClick={onPrimaryAction}
+                >
+                  <span>{verdict.actionLabel}</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+              )
             )}
 
             {hasMath && (
@@ -142,14 +203,15 @@ export function HeroAdvisor({
                 type="button"
                 className="mm-btn mm-btn-ghost"
                 style={{
+                  minHeight: 46,
                   border: '1px solid var(--cream-border-strong)',
-                  flex: onPrimaryAction ? '0 0 auto' : '1 1 auto',
+                  flex: '0 0 auto',
                 }}
                 onClick={() => setShowMath((v) => !v)}
                 aria-expanded={showMath}
               >
                 <Calculator size={14} aria-hidden="true" />
-                <span>Show the Math</span>
+                <span>Math</span>
                 {showMath ? (
                   <ChevronUp size={14} aria-hidden="true" />
                 ) : (

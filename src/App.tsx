@@ -3,6 +3,8 @@ import type { ErrorInfo, ReactNode } from 'react';
 import { BarChart3, ArrowLeftRight, LayoutGrid, RotateCcw } from 'lucide-react';
 import './theme.css';
 import './index.css';
+import { ActionSheet } from './components/ActionSheet.tsx';
+import type { ActionMode } from './components/ActionSheet.tsx';
 import { AnalyticsView } from './components/AnalyticsView.tsx';
 import { AuctionModal } from './components/AuctionModal.tsx';
 import { BoardMap } from './components/BoardMap.tsx';
@@ -48,6 +50,7 @@ import type {
   LiquidationStep,
   PlayStyle,
   PlayerWinStats,
+  SuggestedAction,
   TradeProposal,
 } from './types/game.ts';
 
@@ -138,6 +141,11 @@ function MayfairMindApp() {
   const [cardDrawerOpen, setCardDrawerOpen] = useState(false);
   const [liquidationOpen, setLiquidationOpen] = useState(false);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const [actionSheet, setActionSheet] = useState<{
+    mode: ActionMode;
+    playerId: string;
+    tradeProposal?: TradeProposal;
+  } | null>(null);
 
   // Simulation state (instant quick estimate -> progressive Web Worker refinement)
   const [workerResult, setWorkerResult] = useState<{
@@ -649,6 +657,29 @@ function MayfairMindApp() {
             verdict={verdict}
             alerts={alerts}
             onPrimaryAction={handleHeroPrimaryAction}
+            onExecuteSuggestion={(sug: SuggestedAction) => {
+              if (sug.kind === 'build') {
+                dispatchAction({ type: 'BUILD_HOUSE', playerId: sug.playerId, spaceId: sug.spaceId });
+              } else if (sug.kind === 'unmortgage') {
+                dispatchAction({ type: 'UNMORTGAGE', playerId: sug.playerId, spaceId: sug.spaceId });
+              } else if (sug.kind === 'trade') {
+                handleExecuteTrade(sug.proposal, sug.fairGapTo);
+              }
+            }}
+            onDismissSuggestion={(sug: SuggestedAction) => {
+              if (sug.kind === 'trade') {
+                handleRejectTrade(
+                  sug.proposal.fromPlayerId,
+                  sug.proposal.toPlayerId,
+                  sug.fairGapTo,
+                  'Declined suggested trade',
+                );
+              }
+              dispatchAction({ type: 'DISMISS_SUGGESTION', key: sug.key });
+            }}
+            onTweakTrade={(proposal) =>
+              setActionSheet({ mode: 'trade', playerId: proposal.fromPlayerId, tradeProposal: proposal })
+            }
           />
 
           {/* Smart Decision-Driven Turn Card (sticky bottom dock on phones, clean right-column card on desktop) */}
@@ -688,11 +719,18 @@ function MayfairMindApp() {
             onOpenCardDrawer={() => setCardDrawerOpen(true)}
             onSkipCard={(playerId, deck) => dispatchAction({ type: 'SKIP_CARD', playerId, deck })}
             onOpenLiquidation={() => setLiquidationOpen(true)}
+            onApplyLiquidation={handleApplyLiquidation}
             onJailPay={(playerId) => dispatchAction({ type: 'JAIL_PAY', playerId })}
             onJailUseGoojf={(playerId) => dispatchAction({ type: 'JAIL_USE_GOOJF', playerId })}
             onJailRollFail={(playerId) => dispatchAction({ type: 'JAIL_ROLL_FAIL', playerId })}
             onResolveMortgagedTransfer={handleResolveMortgagedTransfer}
             onOpenTrades={() => setTab('trades')}
+            onOpenActionSheet={(mode, playerId) =>
+              setActionSheet({
+                mode,
+                playerId: playerId ?? state.players[state.currentPlayerIndex]?.id ?? viewerId,
+              })
+            }
           />
 
           {tab === 'play' && (
@@ -707,10 +745,8 @@ function MayfairMindApp() {
                 dispatchAction({ type: 'ADJUST_CASH', playerId, delta, reason })
               }
               onSelectPlayer={(id) => {
-                const p = state.players.find((pl) => pl.id === id);
-                if (p && p.position !== null && p.positionKnown) {
-                  setInspectSpaceId(p.position);
-                }
+                const hasDebt = Boolean(state.debts?.[id]);
+                setActionSheet({ mode: hasDebt ? 'mortgage' : 'build', playerId: id });
               }}
             />
           )}
@@ -722,6 +758,7 @@ function MayfairMindApp() {
               viewerId={viewerId}
               onExecuteTrade={handleExecuteTrade}
               onRejectTrade={handleRejectTrade}
+              onDismissSuggestion={(key) => dispatchAction({ type: 'DISMISS_SUGGESTION', key })}
             />
           )}
 
@@ -799,6 +836,44 @@ function MayfairMindApp() {
             dispatchAction({ type: 'SKIP_CARD', playerId: activeCardPlayerId, deck })
           }
           onClose={() => setCardDrawerOpen(false)}
+        />
+      )}
+
+      {actionSheet && (
+        <ActionSheet
+          state={state}
+          markov={markov}
+          viewerId={viewerId}
+          mode={actionSheet.mode}
+          playerId={actionSheet.playerId}
+          tradeProposal={actionSheet.tradeProposal}
+          onChangeMode={(mode) => setActionSheet((prev) => (prev ? { ...prev, mode } : prev))}
+          onChangePlayer={(playerId) =>
+            setActionSheet((prev) => (prev ? { ...prev, playerId } : prev))
+          }
+          onBuildHouse={(playerId, spaceId) =>
+            dispatchAction({ type: 'BUILD_HOUSE', playerId, spaceId })
+          }
+          onSellHouse={(playerId, spaceId) =>
+            dispatchAction({ type: 'SELL_HOUSE', playerId, spaceId })
+          }
+          onMortgage={(playerId, spaceId) =>
+            dispatchAction({ type: 'MORTGAGE', playerId, spaceId })
+          }
+          onUnmortgage={(playerId, spaceId) =>
+            dispatchAction({ type: 'UNMORTGAGE', playerId, spaceId })
+          }
+          onApplyLiquidation={handleApplyLiquidation}
+          onTransferCash={(fromId, toId, amount, reason) =>
+            dispatchAction({ type: 'TRANSFER_CASH', fromId, toId, amount, reason })
+          }
+          onAdjustCash={(playerId, delta, reason) =>
+            dispatchAction({ type: 'ADJUST_CASH', playerId, delta, reason })
+          }
+          onExecuteTrade={handleExecuteTrade}
+          onRejectTrade={handleRejectTrade}
+          onDismissSuggestion={(key) => dispatchAction({ type: 'DISMISS_SUGGESTION', key })}
+          onClose={() => setActionSheet(null)}
         />
       )}
 

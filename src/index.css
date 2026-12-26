@@ -1588,3 +1588,467 @@ p {
   color: var(--emerald-text);
   border-color: var(--emerald-border);
 }
+
+/* ─── Persistent Action Bar & Debt Banner ─────────────────────────────────── */
+.mm-dock-debt-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mm-dock-debt-pill {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(159, 43, 43, 0.55);
+  background: rgba(159, 43, 43, 0.11);
+  color: #7a1c1c;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-dock-debt-pill {
+  background: rgba(159, 43, 43, 0.28);
+  color: #ffd7d7;
+}
+
+.mm-action-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mm-action-bar-btn {
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 49, 36, 0.18);
+  background: #fffdf9;
+  color: #14261c;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 80ms ease, background-color 120ms ease;
+}
+
+.mm-action-bar-btn:hover {
+  border-color: var(--brass);
+  background: #faf3e3;
+}
+
+.mm-action-bar-btn:active {
+  transform: scale(0.96);
+}
+
+.mm-turn-dock[data-pocket="1"] .mm-action-bar-btn {
+  background: #172b22;
+  color: #e8dcc0;
+  border-color: rgba(214, 195, 154, 0.24);
+}
+
+/* ─── Tablet Landscape Sizing (>= 900px) ──────────────────────────────────── */
+@media (min-width: 900px) {
+  .mm-shell {
+    grid-template-columns: min(calc(100dvh - 88px), 52vw) minmax(400px, 1fr);
+  }
+
+  .mm-die-btn {
+    min-height: 58px;
+    font-size: 18px;
+  }
+
+  .mm-dock-cta-emerald,
+  .mm-dock-cta-brass,
+  .mm-dock-cta-crimson,
+  .mm-dock-cta-light {
+    min-height: 48px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+
+  .mm-action-bar-btn {
+    min-height: 54px;
+    font-size: 12.5px;
+  }
+}
+
+/* ─── ActionSheet (Trade / Build / Mortgage / Cash) ────────────────────────── */
+.mm-action-backdrop {
+  z-index: 84;
+}
+
+.mm-action-sheet {
+  max-width: 680px;
+}
+
+.mm-action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--cream-border);
+  background: var(--cream-2);
+  flex-shrink: 0;
+}
+
+.mm-action-modes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.mm-action-mode {
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cream-border-strong);
+  background: #fffdf9;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.mm-action-mode.is-active {
+  background: #123124;
+  color: #e2c27a;
+  border-color: #123124;
+}
+
+.mm-action-close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--cream-border-strong);
+  background: #fffdf9;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mm-action-players {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--cream-border);
+  background: var(--cream);
+  flex-shrink: 0;
+}
+
+.mm-action-player {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--cream-border-strong);
+  background: #fffdf9;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mm-action-player.is-active {
+  background: #123124;
+  color: #f7f2e7;
+  border-color: var(--brass);
+}
+
+.mm-action-player-cash {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.mm-action-player-cash.is-neg,
+.mm-neg {
+  color: #b92b27;
+  font-weight: 800;
+}
+
+.mm-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mm-action-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--cream-2);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-action-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(27, 107, 70, 0.1);
+  border: 1.5px solid rgba(27, 107, 70, 0.35);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mm-action-hint-danger {
+  background: rgba(159, 43, 43, 0.1);
+  border-color: rgba(159, 43, 43, 0.45);
+}
+
+.mm-action-empty {
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--cream-2);
+  text-align: center;
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mm-set-card {
+  border-radius: 12px;
+  border: 1px solid var(--cream-border-strong);
+  background: #fffdf9;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mm-set-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mm-set-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--gc, #123124);
+  flex-shrink: 0;
+}
+
+.mm-set-name {
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.mm-set-cost {
+  font-size: 12px;
+  opacity: 0.7;
+  margin-right: auto;
+}
+
+.mm-set-reason {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.mm-tile-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--cream);
+}
+
+.mm-tile-row.is-mortgaged {
+  opacity: 0.78;
+}
+
+.mm-tile-swatch {
+  width: 10px;
+  height: 28px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.mm-tile-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mm-tile-name {
+  font-weight: 800;
+  font-size: 13.5px;
+}
+
+.mm-tile-level {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.mm-step-btn {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--cream-border-strong);
+  background: #fffdf9;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.mm-step-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.mm-step-btn-plus {
+  background: #165b3d;
+  color: #f7f2e7;
+  border-color: #165b3d;
+}
+
+.mm-big-btn {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mm-big-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.mm-big-btn-emerald {
+  background: #165b3d;
+  color: #f7f2e7;
+}
+
+.mm-big-btn-brass {
+  background: #8f6c22;
+  color: #fffdf9;
+}
+
+.mm-big-btn-crimson {
+  background: #9f2b2b;
+  color: #fffdf9;
+}
+
+.mm-big-btn-light {
+  background: #fffdf9;
+  color: var(--ink);
+  border: 1px solid var(--cream-border-strong);
+}
+
+.mm-big-btn-wide {
+  width: 100%;
+  min-height: 50px;
+  font-size: 14.5px;
+}
+
+.mm-field-label {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.mm-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mm-chip {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--cream-border-strong);
+  background: #fffdf9;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mm-chip.is-active {
+  background: #123124;
+  color: #e2c27a;
+  border-color: #123124;
+}
+
+.mm-chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mm-amount-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mm-amount-display {
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  min-width: 90px;
+  text-align: center;
+}
+
+.mm-cash-input {
+  flex: 1;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cream-border-strong);
+  background: #fffdf9;
+}
+
+.mm-divider {
+  height: 1px;
+  background: var(--cream-border);
+  margin: 4px 0;
+}
+
